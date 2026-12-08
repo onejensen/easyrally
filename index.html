@@ -174,6 +174,7 @@ table.res td:first-child{text-align:left;opacity:.7}
       <div class="opts">
         <div class="opt"><span>Colores</span><div class="sw" id="sw"></div></div>
         <div class="opt touchOnly"><span>Gas</span><button class="mini" id="aTog" aria-pressed="true">Automático</button></div>
+        <div class="opt"><span>Copiloto</span><button class="mini" id="vTog" aria-pressed="true">Con voz</button><small class="sub">Las notas siempre salen en pantalla</small></div>
         <div class="opt touchOnly"><span>Volante</span><button class="mini" id="gTog" aria-pressed="false">Flechas</button><small class="sub" id="gMsg"></small></div>
       </div>
     </div>
@@ -807,11 +808,13 @@ for(const [id,k] of [['gas','gas'],['brk','brk'],['hb','hbT']]){const b=$(id);
 
 // ---------- audio ----------
 // volumen general del juego (alto, con limitador) y de la voz del copiloto (más baja que la del sistema)
-const MV=2.1,VOICE=.55;
-let ac=null,master,o1,o2,og2,eg,ng,nf,wf,wg,muted=false;
+const MV=2.1,VOICE=.4;
+let ac=null,master,elp,o1,o2,og2,eg,ng,nf,wf,wg,muted=false;
 function ensureAudio(){if(ac){if(ac.state==='suspended')ac.resume().catch(()=>{});return}
- try{ac=new (window.AudioContext||window.webkitAudioContext)();master=ac.createGain();master.gain.value=muted?0:MV;const comp=ac.createDynamicsCompressor();comp.threshold.value=-14;comp.knee.value=10;comp.ratio.value=6;comp.attack.value=.004;comp.release.value=.2;master.connect(comp);comp.connect(ac.destination);
-  const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=700;eg=ac.createGain();eg.gain.value=.05;lp.connect(eg);eg.connect(master);
+ try{ac=new (window.AudioContext||window.webkitAudioContext)();master=ac.createGain();master.gain.value=muted?0:MV;const comp=ac.createDynamicsCompressor();comp.threshold.value=-10;comp.knee.value=10;comp.ratio.value=4;comp.attack.value=.004;comp.release.value=.2;master.connect(comp);comp.connect(ac.destination);
+  elp=ac.createBiquadFilter();elp.type='lowpass';elp.frequency.value=700;elp.Q.value=1.4;eg=ac.createGain();eg.gain.value=.05;
+  const ws=ac.createWaveShaper(),cv=new Float32Array(1024);for(let i=0;i<1024;i++){const x=i/511.5-1;cv[i]=Math.tanh(1.8*x)}ws.curve=cv;ws.oversample='2x';
+  const lp=ac.createGain();lp.gain.value=.65;lp.connect(ws);ws.connect(elp);elp.connect(eg);eg.connect(master);
   o1=ac.createOscillator();o1.type='sawtooth';o2=ac.createOscillator();o2.type='square';og2=ac.createGain();og2.gain.value=CAR.snd[2];
   o1.connect(lp);o2.connect(og2);og2.connect(lp);o1.start();o2.start();
   const buf=ac.createBuffer(1,ac.sampleRate,ac.sampleRate),d=buf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
@@ -850,14 +853,18 @@ function pop(){if(!ac)return;const now=ac.currentTime;for(let k=0;k<2+(rnd()*2|0
 const GEARS=[0,38,68,98,128,160,999];
 function updAudio(thr){if(!ac)return;const C=CAR,gs=C.v/52,kmh=Math.abs(S.vf)*3.6/gs;let g=0;while(kmh>GEARS[g+1])g++;
  const t=clamp((kmh-GEARS[g])/(GEARS[g+1]-GEARS[g]),0,1);let rpm=state==='count'||state==='menu'?.25+thr*.6:.28+t*.72*(g===5?.9:1);if(S.fly)rpm=Math.min(1,rpm+thr*.25);
- const f=C.snd[0]+rpm*C.snd[1],now=ac.currentTime;o1.frequency.setTargetAtTime(f,now,.05);o2.frequency.setTargetAtTime(f*.5,now,.05);og2.gain.setTargetAtTime(C.snd[2],now,.1);eg.gain.setTargetAtTime(.07+thr*.09,now,.08);
+ if(!S.fly&&S.slip>3&&thr>.5)rpm=Math.min(1,rpm+.12);if(thr>.9&&rpm>.86)rpm+=Math.sin(ac.currentTime*55)*.025;
+ const f=C.snd[0]+rpm*C.snd[1]*1.3,now=ac.currentTime;o1.frequency.setTargetAtTime(f,now,.05);o2.frequency.setTargetAtTime(f*.5,now,.05);og2.gain.setTargetAtTime(C.snd[2],now,.1);eg.gain.setTargetAtTime(.08+thr*(.12+.1*rpm),now,.06);elp.frequency.setTargetAtTime(420+rpm*(900+2600*thr),now,.06);
  const sl=S.fly?0:Math.min(.3,S.slip*.035+(S.road?0:Math.abs(S.vf)*.006));ng.gain.setTargetAtTime(sl,now,.06);nf.frequency.setTargetAtTime(S.road?SUR.noise:600,now,.2);nf.Q.setTargetAtTime(S.road?SUR.q:.6,now,.2);
  const sp=Math.abs(S.vf)/45;wg.gain.setTargetAtTime(Math.min(.28,sp*sp*.28),now,.2);wf.frequency.setTargetAtTime(300+sp*700,now,.2)}
 $('bSnd').onclick=()=>{ensureAudio();muted=!muted;if(master)master.gain.value=muted?0:MV;$('bSnd').textContent=muted?'Mudo':'Sonido';if(muted&&window.speechSynthesis)speechSynthesis.cancel()};
 
 // voz del copiloto
 // copiloto: voz estándar del sistema en español
-function say(t){if(muted||!window.speechSynthesis)return;try{const u=new SpeechSynthesisUtterance(t);u.lang='es-ES';u.rate=1.12;u.pitch=1;u.volume=VOICE;
+let voiceOn=true;try{voiceOn=localStorage.getItem('easyrally.voice')!=='0'}catch(e){}
+function showVoice(){const b=$('vTog');b.textContent=voiceOn?'Con voz':'Sin voz';b.setAttribute('aria-pressed',voiceOn)}
+$('vTog').onclick=()=>{voiceOn=!voiceOn;try{localStorage.setItem('easyrally.voice',voiceOn?'1':'0')}catch(e){}showVoice();if(!voiceOn&&window.speechSynthesis)speechSynthesis.cancel();else say('Copiloto listo')};showVoice();
+function say(t){if(muted||!voiceOn||!window.speechSynthesis)return;try{const u=new SpeechSynthesisUtterance(t);u.lang='es-ES';u.rate=1.12;u.pitch=1;u.volume=VOICE;
  if(speechSynthesis.speaking||speechSynthesis.pending)speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
 const called=new Set();
 function copilot(){if(state!=='race')return;
@@ -1121,7 +1128,7 @@ function frame(now){requestAnimationFrame(frame);let dt=Math.min(.05,(now-last)/
  const fov=(portrait?64:52)+spd*(portrait?.34:.42);if(Math.abs(camera.fov-fov)>.05){camera.fov+=(fov-camera.fov)*Math.min(1,dt*3);camera.updateProjectionMatrix()}
  drawFx(spd,dt);copilot();
  sky.position.copy(camera.position);placeSun();
- updAudio(Math.max(inp.u,inp.gas));
+ updAudio(state==='race'?S.thrA||0:Math.max(inp.u,inp.gas));
  hudT+=dt;if(hudT>.06){hudT=0;updHud()}
  renderer.render(scene,camera);probeSun()}
 
