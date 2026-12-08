@@ -174,7 +174,7 @@ table.res td:first-child{text-align:left;opacity:.7}
       <div class="opts">
         <div class="opt"><span>Colores</span><div class="sw" id="sw"></div></div>
         <div class="opt touchOnly"><span>Gas</span><button class="mini" id="aTog" aria-pressed="true">Automático</button></div>
-        <div class="opt"><span>Copiloto</span><button class="mini" id="vTog" aria-pressed="true">Con voz</button><small class="sub">Las notas siempre salen en pantalla</small></div>
+        <div class="opt"><span>Copiloto</span><button class="mini" id="vTog" aria-pressed="false">Sin voz</button><small class="sub">Las notas siempre salen en pantalla</small></div>
         <div class="opt touchOnly"><span>Volante</span><button class="mini" id="gTog" aria-pressed="false">Flechas</button><small class="sub" id="gMsg"></small></div>
       </div>
     </div>
@@ -861,7 +861,8 @@ $('bSnd').onclick=()=>{ensureAudio();muted=!muted;if(master)master.gain.value=mu
 
 // voz del copiloto
 // copiloto: voz estándar del sistema en español
-let voiceOn=true;try{voiceOn=localStorage.getItem('easyrally.voice')!=='0'}catch(e){}
+// voz del copiloto apagada por defecto: muchos navegadores la ponen a todo volumen e ignoran el que pedimos
+let voiceOn=false;try{voiceOn=localStorage.getItem('easyrally.voice')==='1'}catch(e){}
 function showVoice(){const b=$('vTog');b.textContent=voiceOn?'Con voz':'Sin voz';b.setAttribute('aria-pressed',voiceOn)}
 $('vTog').onclick=()=>{voiceOn=!voiceOn;try{localStorage.setItem('easyrally.voice',voiceOn?'1':'0')}catch(e){}showVoice();if(!voiceOn&&window.speechSynthesis)speechSynthesis.cancel();else say('Copiloto listo')};showVoice();
 function say(t){if(muted||!voiceOn||!window.speechSynthesis)return;try{const u=new SpeechSynthesisUtterance(t);u.lang='es-ES';u.rate=1.12;u.pitch=1;u.volume=VOICE;
