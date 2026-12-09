@@ -26,7 +26,7 @@
    LAYOUT: juego a sangre; marcadores en esquinas, copiloto arriba al centro, mandos táctiles abajo */
 :root{color-scheme:light;--ink:#1d2a3a;--coral:#ff6b4a;--sun:#ffd23f;--leaf:#3fae6a;--card:rgba(255,255,255,.86)}
 *{box-sizing:border-box;min-width:0}
-html,body{margin:0;height:100%;overflow:hidden;background:#bfe6f5;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;font-family:Fredoka,ui-rounded,system-ui,sans-serif;color:var(--ink)}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#bfe6f5;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;font-family:Fredoka,ui-rounded,system-ui,sans-serif;color:var(--ink)}
 #c,#fx{position:fixed;inset:0;width:100%;height:100%;display:block}#fx{pointer-events:none}
 @media (pointer:fine){#c{filter:saturate(1.08) contrast(1.06)}}
 #vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse 75% 70% at 50% 48%,rgba(20,30,40,0) 55%,rgba(20,30,40,.24) 100%)}
@@ -1046,6 +1046,10 @@ function ensureAudio(){if(ac){if(ac.state==='suspended')ac.resume().catch(()=>{}
   const buf=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate),d=buf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
   eng=makeEngine(ac,master,buf);const ns=ac.createBufferSource();ns.buffer=buf;ns.loop=true;nf=ac.createBiquadFilter();nf.type='bandpass';nf.frequency.value=900;nf.Q.value=.6;ng=ac.createGain();ng.gain.value=0;ns.connect(nf);nf.connect(ng);ng.connect(master);wf=ac.createBiquadFilter();wf.type='lowpass';wf.frequency.value=480;wg=ac.createGain();wg.gain.value=0;ns.connect(wf);wf.connect(wg);wg.connect(master);ns.start()}catch(e){ac=null}}
 $('menu').addEventListener('pointerdown',()=>ensureAudio());
+// sin zoom en móvil: Safari de iOS ignora user-scalable=no, así que corto a mano el doble toque y el pellizco
+{let lastT=0;document.addEventListener('touchend',e=>{const n=performance.now();if(n-lastT<350&&!(e.target.closest&&e.target.closest('input,textarea')))e.preventDefault();lastT=n},{passive:false});
+ for(const ev of ['gesturestart','gesturechange','gestureend','dblclick'])document.addEventListener(ev,e=>e.preventDefault(),{passive:false});
+ document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false})}
 // volante por inclinación: vector "arriba" en ejes del móvil (a partir de beta/gamma, sin saltos al ponerlo vertical),
 // pasado a ejes de pantalla; girar el móvil como un volante (o ladearlo) da la dirección
 let autoGas=COARSE;try{const v=localStorage.getItem('easyrally.autogas');if(v)autoGas=v==='1'}catch(e){}
