@@ -1002,6 +1002,8 @@ function makeEngine(ctx,out,noiseBuf){const E0=ENG.trueno,g=(v)=>{const n=ctx.cr
  // turbo: silbido y soplido
  o.tO=ctx.createOscillator();o.tO.type='sine';o.tO.frequency.value=2500;o.tG=g(0);o.tO.connect(o.tG);o.tG.connect(out);o.tO.start();
  o.hG=g(0);{const b=bq('highpass',4500,.7);ns().connect(b);b.connect(o.hG);o.hG.connect(out)}
+ o.t2=ctx.createOscillator();o.t2.type='sine';o.t2G=g(0);o.t2.connect(o.t2G);o.t2G.connect(out);o.t2.start(); // armónico del silbido
+ o.aG=g(0);o.aF=bq('bandpass',2000,1.4);ns().connect(o.aF);o.aF.connect(o.aG);o.aG.connect(out); // aire entrando a presión
  // silbido de la caja de cambios recta (más al retener) y una reverberación corta de exterior
  o.wO=ctx.createOscillator();o.wO.type='triangle';o.wG=g(0);o.wO.connect(o.wG);o.wG.connect(out);o.wO.start();
  o.verb=ctx.createConvolver();{const L=ctx.sampleRate*.7|0,b=ctx.createBuffer(2,L,ctx.sampleRate),r=tRng(3);for(let ch=0;ch<2;ch++){const d=b.getChannelData(ch);for(let i=0;i<L;i++){const t=i/ctx.sampleRate;d[i]=(r()*2-1)*Math.exp(-t*7)*(t<.012?0:1)}}o.verb.buffer=b}
@@ -1017,13 +1019,23 @@ function makeEngine(ctx,out,noiseBuf){const E0=ENG.trueno,g=(v)=>{const n=ctx.cr
   for(const s of [o.src,o.env]){s.loop=true;s.playbackRate.value=rate;s.start(at)}
   if(!o.wk){o.src.connect(o.pre);o.env.connect(o.envAmp)}o.body.frequency.value=E.body;o.id=id};
  // válvula de descarga al levantar el pie con presión de turbo ("pssh"); el Furia además tartamudea
- o.bov=(lvl,chat,at)=>{const now=at??ctx.currentTime;for(let k=0;k<(chat?3:1);k++){const s=ctx.createBufferSource(),b=bq('bandpass',2400+k*500,1.1),gg=g(0),t0=now+k*.075;s.buffer=noiseBuf;
-   s.connect(b);b.connect(gg);gg.connect(out);const a=.3*lvl*(k?.6:1),d=chat&&k<2?.06:.38;gg.gain.setValueAtTime(.0001,now);gg.gain.setValueAtTime(a,t0);gg.gain.exponentialRampToValueAtTime(.001,t0+d);
-   s.start(now,Math.random()*1.5);s.stop(t0+d+.05)}};
+ // válvula de descarga: "pssshh" con barrido hacia abajo; el Furia tartamudea (compresor en bombeo: stu-tu-tu-tu)
+ o.bov=(lvl,chat,at,short)=>{const now=at??ctx.currentTime,len=short?.32:.5,src=ctx.createBufferSource(),hp=bq('highpass',1400,.7),bp=bq('bandpass',5200,.9),gg=g(0);
+  src.buffer=noiseBuf;src.connect(hp);hp.connect(bp);bp.connect(gg);gg.connect(out);
+  bp.frequency.setValueAtTime(5200,now);bp.frequency.exponentialRampToValueAtTime(1900,now+len);
+  const a=.42*Math.min(1,lvl+.2);gg.gain.setValueAtTime(.0001,now);
+  if(chat){const n=6,st=.045;for(let k=0;k<n;k++){const t0=now+k*st,ak=a*(1-k/n*.6);gg.gain.setValueAtTime(.0001,t0);gg.gain.linearRampToValueAtTime(ak,t0+.006);gg.gain.exponentialRampToValueAtTime(ak*.15,t0+st*.8)}
+   gg.gain.setValueAtTime(a*.35,now+n*st);gg.gain.exponentialRampToValueAtTime(.001,now+n*st+len*.6)}
+  else{gg.gain.linearRampToValueAtTime(a,now+.008);gg.gain.setTargetAtTime(a*.55,now+.01,.05);gg.gain.exponentialRampToValueAtTime(.001,now+len)}
+  src.start(now,Math.random()*1.4);src.stop(now+len+.4)};
+ // descarga del turbo: suelta la presión, corta el silbido (la turbina baja de tono) y empieza a recargar desde casi cero
+ o.dump=(now,short)=>{const E=ENG[o.id];o.bov(o.boost,o.id==='furia',now,short);o.boost=.04;o.dumpT=now;
+  for(const gn of [o.tG,o.t2G,o.aG,o.hG]){gn.gain.cancelScheduledValues(now);gn.gain.setTargetAtTime(0,now,.015)}
+  o.tO.frequency.cancelScheduledValues(now);o.tO.frequency.setTargetAtTime(1300,now,.12);o.t2.frequency.cancelScheduledValues(now);o.t2.frequency.setTargetAtTime(2600,now,.12)};
  // rpm: 0..1 entre ralentí y corte; thr: acelerador; gear: marcha (para el corte de encendido al subir)
  o.upd=(rpm,thr,gear,at)=>{const E=ENG[o.id],now=at??ctx.currentTime,dt=Math.min(.1,Math.max(0,now-o.t));o.t=now;
   const rate=(E.idle+rpm*(E.red-E.idle))/120/EF0;o.src.playbackRate.setTargetAtTime(rate,now,.03);o.env.playbackRate.setTargetAtTime(rate,now,.03);
-  if(gear>o.gP&&thr>.5){o.cut=now+.075;if(E.turbo&&Math.random()<.5&&at==null)pop()}o.gP=gear;
+  if(gear>o.gP&&thr>.5){o.cut=now+.075;if(E.turbo){if(o.boost>.2)o.dump(now,true);if(Math.random()<.4&&at==null)pop()}}o.gP=gear;
   let k=1;if(now<o.cut)k=.12;else if(thr>.9&&rpm>.97&&(now*13)%1<.35)k=.15; // corte al cambiar y limitador
   const rA=E.idle+rpm*(E.red-E.idle),W=ENGW[o.id];
   if(o.wk){o.set(o.id);o.wk.parameters.get('rpm').setTargetAtTime(rA,now,.02);o.wk.parameters.get('thr').setTargetAtTime(k<1?0:thr,now,.015);
@@ -1035,10 +1047,13 @@ function makeEngine(ctx,out,noiseBuf){const E0=ENG.trueno,g=(v)=>{const n=ctx.cr
    o.envAmp.gain.setTargetAtTime(E.nz*(.12+thr*.55)*(.6+rpm*.6),now,.05)}
   o.wO.frequency.setTargetAtTime(rA/60*W.teeth,now,.03);o.wG.gain.setTargetAtTime(W.whine*(.35+.65*(1-thr))*clamp(o.spd/50,0,1),now,.08);
   o.iG.gain.setTargetAtTime(thr*rpm*.12,now,.08);
-  if(E.turbo){if(thr>.6)o.arm=true;else if(thr<.25){if(o.arm&&o.boost>.4){o.bov(o.boost,o.id==='furia',now);o.boost=0}o.arm=false}
-   o.boost=clamp(o.boost+(thr>.6&&rpm>.3?dt*1.6*rpm:thr<.25?-dt*3:0),0,1);
-   o.tO.frequency.setTargetAtTime(2100+o.boost*2800+rpm*1600,now,.08);o.tG.gain.setTargetAtTime(o.boost*thr*.028*E.turbo,now,.08);o.hG.gain.setTargetAtTime(o.boost*.05*E.turbo,now,.08)}
-  else{o.tG.gain.value=0;o.hG.gain.value=0}
+  if(E.turbo){if(thr>.6)o.arm=true;else if(thr<.25){if(o.arm&&o.boost>.3)o.dump(now,false);o.arm=false}
+   const spool=thr>.6&&rpm>.3&&now>o.cut;o.boost=clamp(o.boost+(spool?dt*(.5+1.9*o.boost)*rpm*1.25:thr<.25?-dt*2.5:0),0,1); // turbo lag: arranca lento y luego se dispara
+   if(now-(o.dumpT||-9)>.09){const b=o.boost,f=1400+b*b*3700+rpm*700,on=spool?1:.3;
+    o.tO.frequency.setTargetAtTime(f,now,.05);o.t2.frequency.setTargetAtTime(f*2.01,now,.05);
+    o.tG.gain.setTargetAtTime(b*on*.048*E.turbo,now,.06);o.t2G.gain.setTargetAtTime(b*b*on*.01*E.turbo,now,.06);
+    o.aF.frequency.setTargetAtTime(1200+b*2400,now,.08);o.aG.gain.setTargetAtTime(b*on*.045*E.turbo,now,.08);o.hG.gain.setTargetAtTime(b*on*.03*E.turbo,now,.08)}}
+  else{o.tG.gain.value=o.t2G.gain.value=o.aG.gain.value=o.hG.gain.value=0}
   o.thrP=thr};
  o.set(CAR.id);return o}
 function ensureAudio(){if(ac){if(ac.state==='suspended')ac.resume().catch(()=>{});return}
