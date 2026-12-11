@@ -458,6 +458,9 @@ let stI=0,carI=1;
 try{const s=JSON.parse(localStorage.getItem('easyrally.sel')||'null');if(s){stI=clamp(s.st|0,0,STAGES.length-1);carI=clamp(s.car|0,0,CARS.length-1)}}catch(e){}
 let recs={};try{recs=JSON.parse(localStorage.getItem('easyrally.rec')||'{}')||{}}catch(e){}
 const saveSel=()=>{try{localStorage.setItem('easyrally.sel',JSON.stringify({st:stI,car:carI}))}catch(e){}};
+// trazados corregidos (ya no se cruzan consigo mismos): sus récords y fantasmas antiguos no valen
+try{if((+localStorage.getItem('easyrally.trk')||1)<2){for(const id of ['mon','cer','gal','cor']){delete recs[id];localStorage.removeItem('easyrally.gh.'+id)}
+ localStorage.setItem('easyrally.rec',JSON.stringify(recs));localStorage.setItem('easyrally.trk','2')}}catch(e){}
 // los récords y fantasmas de tramos del día pasados ya no sirven
 for(const k in recs)if(k[0]==='d'&&k!==DAILY.id)delete recs[k];
 try{for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&k.startsWith('easyrally.gh.d')&&k!=='easyrally.gh.'+DAILY.id)localStorage.removeItem(k)}}catch(e){}
@@ -487,7 +490,10 @@ function genPath(st,minK=1){const g=st.gen,STP=6,MIN=g.min*minK,skip=Math.ceil(2
   let s=(st.seed*7919+att*104729+1)%2147483647;const R=()=>(s=s*16807%2147483647)/2147483647;
   const P=[[0,0]],hash=new Map(),key=(a,b)=>a*100003+b;
   const addH=(k,px,pz)=>{const kk=key(Math.floor(px/40),Math.floor(pz/40));(hash.get(kk)||hash.set(kk,[]).get(kk)).push(k)};addH(0,0,0);
-  const clear=(px,pz,lim)=>{const cx=Math.floor(px/40),cz=Math.floor(pz/40);for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const L=hash.get(key(cx+a,cz+b));if(!L)continue;for(const k of L){if(k>lim)continue;const dx=px-P[k][0],dz=pz-P[k][1];if(dx*dx+dz*dz<MIN*MIN)return false}}return true};
+  // lejos (más de 240 m atrás): separación mínima MIN. Cerca (entre 40 y 240 m atrás) basta con no pisarse: así una horquilla
+  // seguida de otra curva al mismo lado no hace un bucle que cruza la carretera por encima de sí misma
+  const NEAR=Math.max(18,st.W*2.2);
+  const clear=(px,pz,lim,lim2)=>{const cx=Math.floor(px/40),cz=Math.floor(pz/40);for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const L=hash.get(key(cx+a,cz+b));if(!L)continue;for(const k of L){if(k>lim2)continue;const dx=px-P[k][0],dz=pz-P[k][1],m=k>lim?NEAR:MIN;if(dx*dx+dz*dz<m*m)return false}}return true};
   const arc=(a,r)=>{const n=Math.max(1,Math.ceil(Math.abs(a)*r/STP));return Array(n).fill(a/n)};
   const strt=L=>Array(Math.ceil(L/STP)).fill(0).map(()=>(R()-.5)*.004);
   let x=0,z=0,h=R()*6.283,len=0,fails=0,first=true,pend=null;
@@ -502,7 +508,7 @@ function genPath(st,minK=1){const g=st.gen,STP=6,MIN=g.min*minK,skip=Math.ceil(2
     else if(r<g.hp+g.sh+.33)dhs=strt(g.str[0]+R()*(g.str[1]-g.str[0]));
     else dhs=arc(sg*(g.ang[0]+R()*(g.ang[1]-g.ang[0]))*D2R,g.r[0]+R()*(g.r[1]-g.r[0]))}
    let px=x,pz=z,ph=h,ok=true;const np=[];
-   for(const dh of dhs){ph+=dh;px+=Math.sin(ph)*STP;pz+=Math.cos(ph)*STP;if(!clear(px,pz,P.length+np.length-skip)){ok=false;break}np.push([px,pz])}
+   for(const dh of dhs){ph+=dh;px+=Math.sin(ph)*STP;pz+=Math.cos(ph)*STP;const n0=P.length+np.length;if(!clear(px,pz,n0-skip,n0-Math.ceil(40/STP))){ok=false;break}np.push([px,pz])}
    if(!ok){pend=null;if(++fails>40)break;continue}
    fails=0;for(const p of np){P.push(p);addH(P.length-1,p[0],p[1])}x=px;z=pz;h=ph;len+=np.length*STP;first=false}
   if(len>=st.len)return P}
@@ -531,7 +537,7 @@ function dirtify(m,k){m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,DIRTU);
  m.customProgramCacheKey=()=>'dirt'+k;return m}
 const paintMat=(c,o={})=>new THREE.MeshPhysicalMaterial(Object.assign({color:c,flatShading:true,roughness:.42,metalness:0,clearcoat:.85,clearcoatRoughness:.1},o));
 const bodyMat=keep(dirtify(paintMat(LIV[livery].b),1)),stripeMat=keep(dirtify(paintMat(LIV[livery].s,PO(-2)),.9)),accMat=keep(dirtify(paintMat(LIV[livery].a,PO(-3)),.8)),rimMat=keep(std(LIV[livery].r,{roughness:.35,metalness:.3}));
-const M={body:bodyMat,stripe:stripeMat,acc:accMat,rim:rimMat,dark:keep(std(0x23272f)),glass:keep(std(0x1c3048,{roughness:.1,metalness:.3,transparent:true,opacity:.58,flatShading:false})),cage:keep(std(0x8d969f,{roughness:.5,metalness:.3})),visor:keep(std(0x15202c,{roughness:.15,metalness:.4})),helmet:keep(dirtify(paintMat(0xffffff),.3)),guard:keep(std(0xb9c0c8,{roughness:.45,metalness:.55})),lamp:keep(std(0xfff6c2,{emissive:0xfff0a0,emissiveIntensity:.8})),red:keep(std(0xff3b30,{emissive:0x771111})),white:keep(std(0xffffff)),hook:keep(std(0xff3b30)),chrome:keep(std(0xd5dce2,{metalness:.6,roughness:.25})),tyre:keep(dirtify(std(0xffffff,{map:tyreTex(),roughness:.95,flatShading:false,side:THREE.DoubleSide}),1.3)),disc:keep(std(0x15181d)),
+const M={body:bodyMat,stripe:stripeMat,acc:accMat,rim:rimMat,dark:keep(std(0x23272f)),glass:keep(std(0x1c3048,{roughness:.1,metalness:.3,transparent:true,opacity:.58,flatShading:false})),cage:keep(std(0x8d969f,{roughness:.5,metalness:.3})),visor:keep(std(0x15202c,{roughness:.15,metalness:.4})),helmet:keep(dirtify(paintMat(0xffffff),.3)),guard:keep(std(0xb9c0c8,{roughness:.45,metalness:.55})),lamp:keep(std(0xfff6c2,{emissive:0xfff0a0,emissiveIntensity:.8})),red:keep(std(0xff3b30,{emissive:0xff2a1a,emissiveIntensity:.25})),white:keep(std(0xffffff)),hook:keep(std(0xff3b30)),chrome:keep(std(0xd5dce2,{metalness:.6,roughness:.25})),tyre:keep(dirtify(std(0xffffff,{map:tyreTex(),roughness:.95,flatShading:false,side:THREE.DoubleSide}),1.3)),disc:keep(std(0x15181d)),
  soot:keep(std(0x0b0b0c,{side:THREE.BackSide,roughness:1})),hole:keep(new THREE.MeshBasicMaterial({color:0x050505})),caliper:keep(std(0xe8352b,{roughness:.5}))};
 dirtify(M.dark,.7);dirtify(rimMat,1.1);
 // reflejos: mapa de entorno hecho con el cielo y el suelo de cada tramo
@@ -755,7 +761,24 @@ let world=null,clouds=null,fans=[];
 function mergeG(gs){const P=[],Nn=[];for(const g0 of gs){const g=g0.index?g0.toNonIndexed():g0;P.push(...g.attributes.position.array);Nn.push(...g.attributes.normal.array)}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(Nn,3));return g}
 const obst=[],GRID=20,grid=new Map();
-const addOb=(x,z,r)=>{const o={x,z,r};obst.push(o);const k=Math.floor(x/GRID)+','+Math.floor(z/GRID);(grid.get(k)||grid.set(k,[]).get(k)).push(o)};
+const addOb=(x,z,r,brk)=>{const o={x,z,r,brk:!!brk,parts:brk?[]:null};obst.push(o);const k=Math.floor(x/GRID)+','+Math.floor(z/GRID);(grid.get(k)||grid.set(k,[]).get(k)).push(o);return o};
+// lo de plástico o chapa (balizas, señales) no para el coche: sale volando. Cada obstáculo rompible apunta a sus instancias
+const linkOb=(m,list)=>{if(m)list.forEach((p,i)=>{if(p.ob)p.ob.parts.push([m,i])})};
+const DEB=[],BROKE=[],_dm=new THREE.Matrix4(),_d0=new THREE.Matrix4().makeScale(0,0,0);
+function smash(o){o.gone=true;BROKE.push(o);o.save=[];const y=gY(o.x,o.z)+.8,g=new THREE.Group(),mats=[];g.position.set(o.x,y,o.z);_dm.makeTranslation(-o.x,-y,-o.z);
+ for(const [m,i] of o.parts){const mt=new THREE.Matrix4();m.getMatrixAt(i,mt);o.save.push(mt);let mat=m.material;if(m.instanceColor){mat=mat.clone();m.getColorAt(i,mat.color);mats.push(mat)}
+  const p=new THREE.Mesh(m.geometry,mat);p.matrixAutoUpdate=false;p.matrix.multiplyMatrices(_dm,mt);p.castShadow=true;g.add(p);m.setMatrixAt(i,_d0);m.instanceMatrix.needsUpdate=true}
+ world.add(g);const sp=Math.hypot(S.vx,S.vz),dx=o.x-S.x,dz=o.z-S.z,dl=Math.hypot(dx,dz)||1,r=()=>rnd()-.5;
+ DEB.push({g,mats,t:0,vx:S.vx*(.95+rnd()*.35)+dx/dl*3+r()*3,vz:S.vz*(.95+rnd()*.35)+dz/dl*3+r()*3,vy:3+sp*.18+rnd()*3,wx:r()*sp*.7,wy:r()*sp*.4,wz:r()*sp*.7});
+ S.vx*=.95;S.vz*=.95;S.shake=Math.max(S.shake,.12);PLAT.haptic(15,.3);
+ for(let k=0;k<3;k++)puff(o.x,y-.6,o.z,S.vx*.3,S.vz*.3,1+rnd(),SUR.dust||0xd8c8a8,.9)}
+function killDeb(d){world.remove(d.g);for(const m of d.mats)m.dispose()}
+function updDebris(dt){for(let k=DEB.length-1;k>=0;k--){const d=DEB[k],g=d.g;d.t+=dt;d.vy-=GRAV*dt;
+  g.position.x+=d.vx*dt;g.position.y+=d.vy*dt;g.position.z+=d.vz*dt;g.rotation.x+=d.wx*dt;g.rotation.y+=d.wy*dt;g.rotation.z+=d.wz*dt;
+  const gy=gY(g.position.x,g.position.z)+.2;if(g.position.y<gy){g.position.y=gy;if(d.vy<0)d.vy*=-.3;d.vx*=.55;d.vz*=.55;d.wx*=.5;d.wy*=.5;d.wz*=.5}
+  if(d.t>3.5){const s=1-(d.t-3.5)/.6;if(s<=0){killDeb(d);DEB.splice(k,1)}else g.scale.setScalar(s)}}}
+// al reiniciar el tramo vuelve a estar todo en su sitio
+function unsmash(){for(const o of BROKE){o.gone=false;o.parts.forEach(([m,i],k)=>{m.setMatrixAt(i,o.save[k]);m.instanceMatrix.needsUpdate=true});o.save=null}BROKE.length=0;for(const d of DEB)killDeb(d);DEB.length=0}
 const mapC=$('map'),mctx=mapC.getContext('2d'),mapBg=document.createElement('canvas');mapBg.width=mapBg.height=220;
 let mx=x=>x,mz=z=>z;
 const _o=new THREE.Object3D(),gnd=m=>(m.userData.gnd=true,m);
@@ -763,7 +786,7 @@ const hn=(x,z)=>{const v=Math.sin(x*12.9898+z*78.233)*43758.5453;return v-Math.f
 function buildStage(k){
  STG=STAGES[k];SUR=SURF[STG.surf];W=STG.W;WL=STG.water!=null?STG.water:-1e9;
  if(world){scene.remove(world);disposeTree(world)}
- world=new THREE.Group();scene.add(world);obst.length=0;grid.clear();thash.clear();
+ world=new THREE.Group();scene.add(world);obst.length=0;grid.clear();thash.clear();DEB.length=BROKE.length=0;
  const [a1,f1,a2,f2,sl]=STG.hill;
  H=(x,z)=>a1*Math.sin(x*f1+1)*Math.cos(z*f1*.87)+a2*Math.sin(x*f2+z*f2*.8)+a2*.5*Math.cos(x*f2*1.7-z*f2*1.4)+sl*x;
  // trazado
@@ -917,12 +940,12 @@ function buildStage(k){
   aoBlobs(L.map(p=>({x:p.x,z:p.z,y:p.y,s:p.s*1.9,r:p.r[1]})));
   inst(new THREE.DodecahedronGeometry(1,0),std(0xffffff),L,(p,o)=>{o.position.set(p.x,p.y+p.s*.3,p.z);o.rotation.set(p.r[0],p.r[1],p.r[2]);o.scale.set(p.s*1.3,p.s,p.s*1.1)},(p,i)=>rcl[i%3])}
  // postes, matas y flores
- if(STG.deco!=='snowbanks'){const L=[],st=Math.round(18/SEG);for(let i=START;i<N;i+=st)for(const s of [-1,1]){const [x,z]=sideP(i,s,W/2+.9);L.push({x,z,y:groundAt(x,z,i),c:(i/st|0)%2})}
+ if(STG.deco!=='snowbanks'){const L=[],st=Math.round(18/SEG);for(let i=START;i<N;i+=st)for(const s of [-1,1]){const [x,z]=sideP(i,s,W/2+.9);L.push({x,z,y:groundAt(x,z,i),c:(i/st|0)%2,ob:addOb(x,z,.12,1)})}
   const cR=new THREE.Color(0xff6b4a),cWh=new THREE.Color(0xffffff);
-  inst(new THREE.CylinderGeometry(.09,.09,1.3,5),std(0xffffff),L,(p,o)=>o.position.set(p.x,p.y+.6,p.z),p=>p.c?cR:cWh)}
- else{const L=[],st=Math.round(12/SEG);for(let i=0;i<N;i+=st)for(const s of [-1,1]){const [x,z]=sideP(i,s,W/2+.75);L.push({x,z,y:groundAt(x,z,i)})}
-  inst(new THREE.CylinderGeometry(.07,.07,2.4,5),std(0xff6a1a,{emissive:0x5a1800}),L,(p,o)=>o.position.set(p.x,p.y+1.2,p.z));
-  inst(new THREE.BoxGeometry(.16,.3,.16),std(0x1d2a3a),L,(p,o)=>o.position.set(p.x,p.y+2.3,p.z))}
+  linkOb(inst(new THREE.CylinderGeometry(.09,.09,1.3,5),std(0xffffff),L,(p,o)=>o.position.set(p.x,p.y+.6,p.z),p=>p.c?cR:cWh),L)}
+ else{const L=[],st=Math.round(12/SEG);for(let i=0;i<N;i+=st)for(const s of [-1,1]){const [x,z]=sideP(i,s,W/2+.75);L.push({x,z,y:groundAt(x,z,i),ob:addOb(x,z,.12,1)})}
+  linkOb(inst(new THREE.CylinderGeometry(.07,.07,2.4,5),std(0xff6a1a,{emissive:0x5a1800}),L,(p,o)=>o.position.set(p.x,p.y+1.2,p.z)),L);
+  linkOb(inst(new THREE.BoxGeometry(.16,.3,.16),std(0x1d2a3a),L,(p,o)=>o.position.set(p.x,p.y+2.3,p.z)),L)}
  // señales de frenada en las curvas fuertes: tablillas 3-2-1 antes de la curva y flechas en el exterior
  {const bar=n=>canvasTex(64,96,(g,w,h)=>{g.fillStyle='#fff';g.fillRect(0,0,w,h);g.fillStyle='#e2321c';
     for(let k=0;k<n;k++){const y=h/2+(k-(n-1)/2)*26;g.beginPath();g.moveTo(8,y+4);g.lineTo(w-8,y-12);g.lineTo(w-8,y+2);g.lineTo(8,y+18);g.closePath();g.fill()}
@@ -934,16 +957,16 @@ function buildStage(k){
   for(const n of notes){if(n.crest)continue;
    if(n.m>37){const side=-n.s,ds0=n.m>78?[80,52,25]:n.m>52?[62,40,18]:[45,28,12],room=(n.i-Math.max(prevE,START))*SEG-4,ds=room>=ds0[0]?ds0:room>=20?ds0.map(d=>d*room/ds0[0]):[];
     ds.forEach((d,k)=>{const i=n.i-Math.round(d/SEG);if(i<START||i<=prevE)return;const [x,z]=sideP(i,side,W/2+(snow?2.9:1.8));if(trackNear(x,z,W/2+1)>=0)return;
-     const o={x,z,y:gY(x,z),a:ANG[i]+Math.PI+side*.3,h:2};B[3-k].push(o);posts.push(o);addOb(x,z,.3)});
+     const o={x,z,y:gY(x,z),a:ANG[i]+Math.PI+side*.3,h:2,ob:addOb(x,z,.3,1)};B[3-k].push(o);posts.push(o)});
     const st=Math.max(1,Math.round(10/SEG)),mid=((n.i+n.e)>>1)+(K>>1),cnt=clamp(Math.round((n.e-n.i)/st),2,5);
     for(let j=0;j<cnt;j++){const i=clamp(Math.round(mid+(j-(cnt-1)/2)*st),0,N-1),[x,z]=sideP(i,side,W/2+3.6);if(trackNear(x,z,W/2+1.5)>=0)continue;
-     const o={x,z,y:gY(x,z),a:ANG[i]+Math.PI,h:1.75};CH[n.s>0?0:1].push(o);posts.push(o);addOb(x,z,.3)}}
+     const o={x,z,y:gY(x,z),a:ANG[i]+Math.PI,h:1.75,ob:addOb(x,z,.3,1)};CH[n.s>0?0:1].push(o);posts.push(o)}}
    prevE=Math.max(prevE,n.e)}
-  const face=(list,map,w,h)=>{inst(new THREE.PlaneGeometry(w,h),new THREE.MeshLambertMaterial({map}),list,(p,o)=>{o.position.set(p.x,p.y+p.h,p.z);o.rotation.y=p.a});
-   inst(new THREE.PlaneGeometry(w,h),std(0x8d949c,{side:THREE.BackSide}),list,(p,o)=>{o.position.set(p.x,p.y+p.h,p.z);o.rotation.y=p.a})};
+  const face=(list,map,w,h)=>{linkOb(inst(new THREE.PlaneGeometry(w,h),new THREE.MeshLambertMaterial({map}),list,(p,o)=>{o.position.set(p.x,p.y+p.h,p.z);o.rotation.y=p.a}),list);
+   linkOb(inst(new THREE.PlaneGeometry(w,h),std(0x8d949c,{side:THREE.BackSide}),list,(p,o)=>{o.position.set(p.x,p.y+p.h,p.z);o.rotation.y=p.a}),list)};
   for(let k=1;k<=3;k++)face(B[k],bar(k),1.15,1.7);
   face(CH[0],chev(-1),1.8,1.45);face(CH[1],chev(1),1.8,1.45);
-  inst(new THREE.CylinderGeometry(.08,.08,1,5),std(0x6f767e),posts,(p,o)=>{o.position.set(p.x-Math.sin(p.a)*.07,p.y+p.h/2,p.z-Math.cos(p.a)*.07);o.scale.set(1,p.h+.4,1)})}
+  linkOb(inst(new THREE.CylinderGeometry(.08,.08,1,5),std(0x6f767e),posts,(p,o)=>{o.position.set(p.x-Math.sin(p.a)*.07,p.y+p.h/2,p.z-Math.cos(p.a)*.07);o.scale.set(1,p.h+.4,1)}),posts)}
  {const TU=Math.round(N*.9),L=[],tcl=STG.tuft.map(c=>new THREE.Color(c));
   for(let k=0;k<TU;k++){const i=rnd()*N|0,side=rnd()<.5?-1:1,[x,z]=sideP(i,side,W/2+.4+Math.pow(rnd(),1.4)*9);if(trackNear(x,z,W/2+.2)>=0)continue;const y=gY(x,z);if(WL>-1e8&&y<WL+.2)continue;L.push({x,z,y,s:.6+rnd()*.8,r:rnd()*3,t:(rnd()-.5)*.4})}
   inst(new THREE.ConeGeometry(.32,1,4),std(0xffffff),L,(p,o)=>{o.position.set(p.x,p.y+.3*p.s*STG.tuftH,p.z);o.rotation.set(0,p.r,p.t);o.scale.set(p.s,p.s*.8*STG.tuftH,p.s)},(p,i)=>tcl[i%tcl.length])}
@@ -1285,8 +1308,15 @@ function physics(dt){
  // dirección: entra suave (más despacio cuanto más rápido vas, para corregir a toques), vuelve al centro rápido
  const stSlow=1+Math.max(0,Math.hypot(S.vx,S.vz)-14)*.045;
  const back=Math.abs(steerIn)<Math.abs(S.st)||Math.sign(steerIn)!==Math.sign(S.st);
- // con teclas o botones, despacio el volante entra más suave: cada toque corrige un poco y no hay que ir en zigzag
- S.st+=(steerIn-S.st)*Math.min(1,rdt*(back?14:(kSteer?5*(.6+.4*clamp(Math.hypot(S.vx,S.vz)/10,0,1)):11)/stSlow));
+ // con teclas o botones el volante gira a ritmo constante, como un volante de verdad: cuanto más rápido vas, más "duro" va
+ // y más tarda en llegar a tope (≈0,20 s parado, ≈0,50 s a fondo). Al soltar vuelve al centro también poco a poco
+ // (≈0,25 s parado, ≈0,60 s a fondo): así, a toques, se puede sostener medio giro en una curva rápida o un zigzag
+ // en vez de ir a tope o a cero. Pulsar el lado contrario sí lo lleva al otro lado enseguida.
+ if(kSteer)S.kb=1;else if(steerIn)S.kb=0;
+ const v0=Math.hypot(S.vx,S.vz),vk=clamp((v0-5)/40,0,1);
+ if(kSteer&&!back){const lock=.2+.3*vk,d=steerIn-S.st;S.st+=Math.sign(d)*Math.min(Math.abs(d),rdt/lock)}
+ else if(!kSteer&&!steerIn&&S.kb){const ret=.25+.35*vk;S.st-=Math.sign(S.st)*Math.min(Math.abs(S.st),rdt/ret)}
+ else S.st+=(steerIn-S.st)*Math.min(1,rdt*(back?14:11)/stSlow);
  const fx=Math.sin(S.th),fz=Math.cos(S.th),rx=-fz,rz=fx;
  let vf=S.vx*fx+S.vz*fz,vl=S.vx*rx+S.vz*rz;const vf0=vf;
  const road=S.road,spd=Math.abs(vf),fwd=C.drive==='fwd',rwd=C.drive==='rwd';
@@ -1307,7 +1337,10 @@ function physics(dt){
   // giro: menos ángulo a alta velocidad (y aún menos por encima de ~50 km/h), más al frenar (transferencia de pesos)
   const gripBase=1.2*(road?C.grip*gK:STG.offGrip*C.grip/27); // +20%: curvas más nobles
   // a poca velocidad el giro queda limitado por un radio mínimo (unos 7-9 m), para que no sea nervioso
-  const sf=clamp(vf/5,-1,1),yawMax=yawCap(spd,C.turn,gripBase);
+  // ajuste de giro según velocidad (solo al conducir; el tiempo de referencia de las medallas no cambia):
+  // despacio y a media velocidad algo menos, para que no sea nervioso (radio mínimo ~7 m); a partir de ~110 km/h, +25%
+  // para enlazar curvas rápidas sin tener que frenar tanto
+  const sf=clamp(vf/5,-1,1),yawMax=yawCap(spd,C.turn,gripBase)*(.85+.4*clamp((spd-10)/10,0,1));
   let tgt=-S.st*yawMax*sf;
   if(brk&&vf>6)tgt*=1.28;else if(spd>(fwd?18:28)&&!sliding)tgt*=1-(fwd?.14:.07)*thr*(1-.6*Math.abs(S.st));
   if(rwd&&spd>6&&Math.abs(S.st)>.3)tgt*=1+.12*thr;
@@ -1327,6 +1360,8 @@ function physics(dt){
   let grip=gripBase;if(S.drift&&!hb)grip*=.5+.55*Math.min(1,Math.abs(beta)/.5);else if(sliding)grip*=.92;if(hb)grip=road?5*gK:4;else if(sliding)grip*=1-(1-(rwd?.72:fwd?.95:.8))*thr;
   const dv=Math.min(Math.abs(vl),(grip+Math.abs(vl)*.6)*dt);vl-=Math.sign(vl)*dv;
   if(sliding&&!hb)vf+=dv*(.18+((S.drift?.62:fwd?.5:rwd?.32:.42)-.18)*thr);
+  // en la parrilla de salida los frenos están echados: ni la cuesta mueve el coche
+  if(state==='count'&&!S.air){vf=vl=0;S.w=0}
   S.vx=fx*vf+rx*vl;S.vz=fz*vf+rz*vl;
   S.slip=Math.abs(vl)}
  S.th+=S.w*dt;
@@ -1337,7 +1372,7 @@ function physics(dt){
  // colisiones
  const cx=Math.floor(S.x/GRID),cz=Math.floor(S.z/GRID);
  for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const L=grid.get((cx+a)+','+(cz+b));if(!L)continue;
-  for(const o of L){const dx=S.x-o.x,dz=S.z-o.z,rr=o.r+1.15,d2=dx*dx+dz*dz;if(d2<rr*rr&&d2>1e-6){const d=Math.sqrt(d2),nx=dx/d,nz=dz/d;S.x=o.x+nx*rr;S.z=o.z+nz*rr;
+  for(const o of L){if(o.gone)continue;const dx=S.x-o.x,dz=S.z-o.z,rr=o.r+(o.brk?1:1.15),d2=dx*dx+dz*dz;if(d2<rr*rr&&d2>1e-6){if(o.brk){smash(o);continue}const d=Math.sqrt(d2),nx=dx/d,nz=dz/d;S.x=o.x+nx*rr;S.z=o.z+nz*rr;
    const vn=S.vx*nx+S.vz*nz;if(vn<0){S.vx-=1.4*vn*nx;S.vz-=1.4*vn*nz;S.vx*=.6;S.vz*=.6;S.w*=.3;if(-vn>4){S.shake=Math.min(1,-vn/20);thump();if(state==='race')raceHits++;sparks(S.x-nx*1.1,S.y+.5,S.z-nz*1.1,Math.min(24,-vn*1.5|0),nx*3,nz*3)}}}}}
  const lim=HALF-60;if(Math.abs(S.x)>lim||Math.abs(S.z)>lim){S.x=clamp(S.x,-lim,lim);S.z=clamp(S.z,-lim,lim);S.vx*=.5;S.vz*=.5}
  // pista
@@ -1363,7 +1398,7 @@ function resetCar(){if(state!=='race'&&state!=='count'||paused)return;if(state==
 $('bReset').onclick=()=>resetCar();
 
 // ---------- carrera ----------
-function start(){freeze(false);ensureAudio();dirt=0;raceHits=raceResets=0;driftT=0;jmp=null;paused=false;paint();called.clear();metaCall=false;say('Atentos. Salimos en tres');$('menu').classList.add('hide');
+function start(){freeze(false);unsmash();ensureAudio();dirt=0;raceHits=raceResets=0;driftT=0;jmp=null;paused=false;paint();called.clear();metaCall=false;say('Atentos. Salimos en tres');$('menu').classList.add('hide');
  place(START-Math.round(12/SEG));S.prog=S.idx;splits=[];raceT=0;state='count';countT=3.999;lastC=4;clearSkids();cam.init=false;gRec=[];gT=0;setupGhost();updHud()}
 $('bGo').onclick=start;
 let lastC=4;
@@ -1658,11 +1693,11 @@ function frame(now){requestAnimationFrame(frame);let dt=Math.min(.05,(now-last)/
  if(FINV){camera.position.copy(FINV.p);FINV.lk.lerp(_v.set(S.x,S.y+.7,S.z),Math.min(1,dt*5));camera.lookAt(FINV.lk);
   const zf=FINV.fov-Math.min(14,FINV.t*5);camera.fov+=(zf-camera.fov)*Math.min(1,dt*2);camera.updateProjectionMatrix();
   if(Math.hypot(S.x-FINV.p.x,S.z-FINV.p.z)>85||S.idx>=N-4)car.visible=false}
- drawFx(FINV?0:spd,dt);copilot();
+ drawFx(FINV?0:spd,dt);updDebris(dt);copilot();
  sky.position.copy(camera.position);placeSun();
  updAudio(state==='race'||state==='done'?S.thrA||0:Math.max(inp.u,inp.gas,inp.gpU));finAudio();
  hudT+=dt;if(hudT>.06){hudT=0;updHud()}
- M.red.emissiveIntensity=state==='race'&&(inp.d||inp.brk||inp.gpD||inp.hb||inp.hbT||inp.gpHB)?3.4:1;
+ M.red.emissiveIntensity=state==='count'||state==='race'&&((S.brkA||0)>.05||inp.hb||inp.hbT||inp.gpHB)?2.2:.25;
  exHeat=Math.max(0,exHeat-dt*5);exGlow.color.setRGB(.02+exHeat*1,.02+exHeat*.45,.02+exHeat*.08);
  car.updateMatrixWorld();DIRTU.uCarInv.value.copy(car.matrixWorld).invert();
  renderer.render(scene,camera);probeSun()}
