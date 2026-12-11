@@ -1072,7 +1072,7 @@ function updGhost(){if(state==='race'&&raceT>=gT){gRec.push(Math.round(S.x*10),M
  const u=f-a,o=a*4,p=o+4,L=k=>(gPlay[o+k]+(gPlay[p+k]-gPlay[o+k])*u)/10,t0=gPlay[o+3]/100;
  ghost.position.set(L(0),L(1)+.02,L(2));ghost.rotation.y=t0+wrapA(gPlay[p+3]/100-t0)*u;
  ghostMat.opacity=.35*clamp((Math.hypot(ghost.position.x-S.x,ghost.position.z-S.z)-2)/5,0,1)}
-function place(i){i=clamp(i,0,N-1);S.x=PX[i];S.z=PZ[i];S.y=RY[i];S.vy=0;S.air=false;S.th=ANG[i];S.vx=S.vz=S.w=S.st=0;S.drift=false;S.ad=S.adX=false;S.hitT=0;S.dd=0;S.vaP=null;S.idx=i;skLast[0]=skLast[1]=null}
+function place(i){i=clamp(i,0,N-1);S.x=PX[i];S.z=PZ[i];S.y=RY[i];S.vy=0;S.air=false;S.th=ANG[i];S.vx=S.vz=S.w=S.st=0;S.drift=false;S.ad=S.adX=false;S.hitT=0;S.dd=0;S.dB=S.aW=0;S.bS=0;S.vaP=null;S.idx=i;skLast[0]=skLast[1]=null}
 function nearest(){let best=1e12,bi=S.idx;
  for(let k=-50;k<=50;k++){const i=S.idx+k;if(i<0||i>=N)continue;const d=(S.x-PX[i])**2+(S.z-PZ[i])**2;if(d<best){best=d;bi=i}}
  if(best>(W/2+4)**2){for(let i=0;i<N;i+=2){const d=(S.x-PX[i])**2+(S.z-PZ[i])**2;if(d<best){best=d;bi=i}}
@@ -1376,7 +1376,10 @@ function physics(dt){
   // cualquier derrape sobre una curva (también rápida) va guiado: si no, su trazada (~15 m de radio) te mete por dentro
   if(S.drift&&!S.ad&&!hitR&&racing&&!flying&&spd>9&&Math.abs(cA)>1/200&&Math.sign(cA)===S.dd){S.ad=true;S.adX=false;S.adOut=0}
   // el ángulo lo marca el volante: hacia dentro se sostiene (más con gas, hasta ~30°), al centro se endereza y contravolante sale antes
-  if(S.drift&&!hb){const d=S.dd,into=-S.st*d,bT=S.adX?0:d*clamp(.06+into*(.38+.12*thr)-(brk?.1:0),0,.62);tgt=wv+(bT-beta)*(S.adX?6:4.5)}
+  // transiciones suaves: el ángulo objetivo parte del que ya lleva el coche y va hacia el deseado en ~1/3 s, y el
+  // control del derrape entra (~0,2 s) y sale (~0,35 s) mezclándose con el giro normal, sin tirones de morro
+  if(S.drift&&!hb){const d=S.dd,into=-S.st*d,bT=S.adX?0:d*clamp(.06+into*(.38+.12*thr)-(brk?.1:0),0,.62);S.bS+=(bT-S.bS)*Math.min(1,rdt*(S.adX?6:5))}else S.bS=beta;
+  {const on=S.drift&&!hb?1:0;S.dB=(S.dB||0)+(on-(S.dB||0))*Math.min(1,rdt*(on?5:10));if(S.dB>.002)tgt+=(wv+(S.bS-beta)*(S.adX?5:4.5)-tgt)*S.dB}
   let k=hb?3.6:road?8.5:6;if(Math.sign(tgt)!==Math.sign(S.w))k*=1.5;
   S.w+=(tgt-S.w)*Math.min(1,k*dt);
   if(spd<1.5&&thr<.05)S.w*=Math.max(0,1-dt*6);
@@ -1390,7 +1393,8 @@ function physics(dt){
   // derrape guiado: la trayectoria sigue la carretera. Lo que la desvía es el equilibrio entre volante y velocidad:
   // volante hacia dentro (más de la mitad) te mete hacia el interior, soltarlo te abre; ir más rápido de lo que la curva
   // admite te empuja hacia fuera (el gas es el riesgo), y el juego ayuda un poco a volver al centro
-  if(S.ad){const i=S.idx,c=curvAt(i+2),A=ANG[Math.min(N-1,i+1)],sIn=Math.sign(c)||S.adS||1;S.adS=sIn;
+  if(!S.ad)S.aW=0;
+  if(S.ad){S.aW=Math.min(1,(S.aW||0)+rdt/.4);const i=S.idx,c=curvAt(i+2),A=ANG[Math.min(N-1,i+1)],sIn=Math.sign(c)||S.adS||1;S.adS=sIn;
    let cm=Math.abs(c);for(let k=2,n=Math.round(18/SEG);k<=n;k+=2)cm=Math.max(cm,Math.abs(curvAt(i+k)));
    const into=S.adX?.55:-S.st*S.dd,v=Math.hypot(S.vx,S.vz),vref=railV(cm,C.turn,gripBase),ev=clamp((v-vref)/vref,-1,1);
    // con el volante a medias vas por el centro; a tope te quedas cerca del borde interior y soltándolo, del exterior
@@ -1400,7 +1404,10 @@ function physics(dt){
    const latv=sIn*v*(.14*(into-.55)-.15*Math.max(0,ev))-.6*S.lat+sIn*soft,dl=Math.asin(clamp(latv/Math.max(v,1),-.4,.4)),a2=A+dl;
    // derrapando se pierde velocidad hacia la que admite la curva (con gas se sostiene un poco por encima: más riesgo)
    const v2=v-Math.max(0,v-vref*(1+.12*thr))*1.6*dt;
-   S.vx=Math.sin(a2)*v2;S.vz=Math.cos(a2)*v2;
+   // el carril "atrapa" la trayectoria en ~0,4 s en vez de cambiarla de golpe: siempre puede seguir la curva, pero
+   // la corrección extra hacia la línea del carril se limita al principio
+   const va0=Math.atan2(S.vx,S.vz),lim=(v*cm*1.2+.6+6*S.aW)*dt,a3=S.aW>=1?a2:va0+clamp(wrapA(a2-va0),-lim,lim);
+   S.vx=Math.sin(a3)*v2;S.vz=Math.cos(a3)*v2;
    // salida asistida: al acabar la curva (o con contravolante) el juego endereza el coche siguiendo la carretera y luego suelta
    S.adOut=cm<1/300?S.adOut+rdt:0;
    if(!S.adX&&(S.adOut>.3||-S.st*S.dd<-.35))S.adX=true;
