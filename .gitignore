@@ -2,3 +2,6 @@
 .impeccable/
 .DS_Store
 node_modules/
+
+packaging/www/
+packaging/out/

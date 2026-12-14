@@ -1,0 +1,6 @@
+{
+ "name":"easyrally","version":"0.1.0","private":true,"main":"main.cjs",
+ "scripts":{"web":"node web.cjs","sync":"npm run web && cap sync","desktop":"npm run web && node desktop.cjs"},
+ "dependencies":{"@capacitor/core":"8","@capacitor/haptics":"8","@capacitor/app":"8"},
+ "devDependencies":{"@capacitor/cli":"8","@capacitor/android":"8","@capacitor/ios":"8","@electron/packager":"19","electron":"latest"}
+}
