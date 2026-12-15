@@ -12,6 +12,7 @@ export default {
   if(req.method==='OPTIONS')return new Response(null,{headers:cors});
   if(req.method!=='POST'||!req.headers.get('Content-Type')?.startsWith('application/json'))return bad();
   if(Number(req.headers.get('Content-Length'))>320000)return bad();
+  if(new URL(req.url).pathname==='/api/v1/country')return reply({country:req.cf?.country||null});
   return env.RANKS.getByName('rally-v1').fetch(req)
  }
 };
@@ -67,6 +68,10 @@ export class RallyBoard extends DurableObject {
   const now=new Date(),month=now.toISOString().slice(0,7),today=daily(day(now));
   const {stage,car,mode}=b,st=stage===today.id?today:stages.find(s=>s.id===stage);
   const query=(s,...args)=>this.sql.exec(s,...args).toArray();
+  if(op==='friends'){
+   if(!Array.isArray(b.ids)||!b.ids.length||b.ids.length>30||!b.ids.every(code))return bad();
+   return reply({pilots:query('SELECT id,alias,country FROM pilots WHERE id IN ('+b.ids.map(()=>'?').join(',')+')',...b.ids)})
+  }
   if(op==='remove'&&id){
    this.ctx.storage.transactionSync(()=>{for(const t of ['pilots','starts','scores'])query('DELETE FROM '+t+' WHERE id=?',id)});
    return reply({ok:true})
@@ -88,7 +93,7 @@ export class RallyBoard extends DurableObject {
    return row?reply({trace:JSON.parse(row.trace),ms:row.ms}):bad()
   }
   const pilot=id&&query('SELECT * FROM pilots WHERE id=?',id)[0];
-  if(!pilot)return bad('Activa tu perfil de piloto.');
+  if(!pilot)return bad('Elige tu apodo en Clasificaciones.');
   if(op==='start'){
    const ticket=crypto.randomUUID();
    query('DELETE FROM starts WHERE ts<?',now.getTime()-1800000);

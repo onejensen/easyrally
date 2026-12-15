@@ -27,6 +27,10 @@ async function call(op,body,ok=true){
   const {ticket}=await call('start',opts);
   drivers.push({id,opts,run:{...opts,ticket,ms,sp:[Math.round(ms/3),Math.round(2*ms/3)],trace:trace(st,ms)}})
  }
+ const friend=await call('friends',{ids:[drivers[1].id]});
+ assert.deepEqual(friend.pilots,[{id:drivers[1].id,alias:'Prueba1',country:'IT'}]);
+ await call('friends',{ids:['invalid']},false);
+ await call('friends',{ids:Array(31).fill(drivers[1].id)},false);
  console.log('starts OK');
  await new Promise(r=>setTimeout(r,87000));
  await call('finish',{...drivers[5].run,mode:'Pro'},false);

@@ -1,5 +1,5 @@
 // Cada instalación mantiene una clave aleatoria privada. Solo se muestra el código público.
-function createBoards({base,stages,cars,current,open,back,race}){
+function createBoards({site,base,stages,cars,current,open,back,race}){
  const $=id=>document.getElementById(id);
  const storage='easyrally.pilot.v1',modes=['Arcade','Sport','Pro'];
  let profile=null,currentRun=null,pending=0,from='home';
@@ -31,30 +31,59 @@ function createBoards({base,stages,cars,current,open,back,race}){
  option('carFilter','Todos los coches','');
  for(const c of cars)option('carFilter',c.name,c.id);
  function drawProfile(){
-  $('pilotSummary').textContent=profile?profile.alias+' · '+profile.id+' · '+(profile.active?'Competición online':'Solo local'):'Activar piloto online';
+  $('pilotSummary').textContent=profile?profile.alias+' · '+profile.id+' · '+(profile.active?'Competición online':'Solo local'):'Elige tu apodo';
   $('pilotAlias').value=profile?.alias||'';$('pilotCountry').value=profile?.country||'';
-  $('pilotFriends').value=profile?.friends.join(' ')||'';
   $('pauseOnline').hidden=!profile?.active;$('erasePilot').hidden=!profile;
   $('myCountry').hidden=!profile;$('myCountry').textContent=profile?label.of(profile.country):'';
-  $('savePilot').textContent=profile?'Guardar y activar':'Crear piloto y activar'
+  $('savePilot').textContent=profile?(profile.active?'Guardar cambios':'Volver a competir'):'Competir con este apodo'
  }
  function persist(p){
   if(p)localStorage.setItem(storage,JSON.stringify(p));else localStorage.removeItem(storage);
   profile=p;drawProfile()
  }
+ const dialog=$('firstPilot'),countrySelect=$('pilotCountry');
+ let localOnly=false,resume=null,suggestion=null;
+ try{localOnly=localStorage.getItem(storage+'.local')==='1'}catch{}
+ async function suggestCountry(){
+  if(profile||countrySelect.value||navigator.onLine===false)return;
+  suggestion??=api('country',{}).then(r=>r.country).catch(()=>null);
+  const c=await suggestion;
+  if(!profile&&!countrySelect.value&&regions.includes(c))countrySelect.value=c;
+  if(!c)suggestion=null
+ }
+ $('pilotForm').ontoggle=()=>{if($('pilotForm').open)suggestCountry()};
+ function askPilot(next){
+  if(profile||localOnly||navigator.onLine===false)return false;
+  if(dialog.open)return true;
+  resume=next;drawProfile();warning('');
+  $('pilotSlot').append($('pilotFields'));$('savePilot').textContent='Competir y correr';
+  dialog.showModal();$('pilotAlias').focus();suggestCountry();return true
+ }
+ function continueRace(){
+  dialog.close();$('pilotForm').append($('pilotFields'));
+  const next=resume;resume=null;next()
+ }
+ $('localRace').onclick=()=>{
+  if($('savePilot').disabled)return;
+  localOnly=true;try{localStorage.setItem(storage+'.local','1')}catch{}
+  continueRace()
+ };
+ dialog.oncancel=e=>{e.preventDefault();$('localRace').click()};
+ $('pilotAlias').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('savePilot').click()}};
  const message=t=>$('boardInfo').textContent=t;
  const warning=t=>$('pilotError').textContent=t;
  $('savePilot').onclick=async()=>{
-  const friends=[...new Set($('pilotFriends').value.toUpperCase().split(/[\s,]+/).filter(Boolean))];
-  if(friends.length>30||friends.some(c=>!/^[A-F0-9]{12}$/.test(c)))return warning('Introduce hasta 30 códigos de 12 caracteres.');
+  const friends=profile?.friends||[];
   const alias=$('pilotAlias').value.trim(),country=$('pilotCountry').value;
-  if(!country||!/^([\p{L}\p{N}_-]){3,18}$/u.test(alias))return warning('Elige país y un alias de 3 a 18 letras, números o guiones.');
+  if(!country)return warning('Selecciona tu país para competir.');
+  if(!/^([\p{L}\p{N}_-]){3,18}$/u.test(alias))return warning('Elige un apodo de 3 a 18 letras, números o guiones.');
   const key=profile?.key||Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,'0')).join('');
   $('savePilot').disabled=true;warning('Guardando…');
   try{
    localStorage.setItem(storage+'.check','1');localStorage.removeItem(storage+'.check');
    const {id}=await api('profile',{key,alias,country});
-   persist({id,key,alias,country,friends,active:true});warning('');$('pilotForm').open=false;refresh()
+   persist({id,key,alias,country,friends,active:true});warning('');$('pilotForm').open=false;
+   if(dialog.open)continueRace();else refresh()
   }catch(e){warning(e.message)}finally{$('savePilot').disabled=false}
  };
  $('pauseOnline').onclick=()=>{persist({...profile,active:false});warning('Los nuevos tiempos se quedarán en este dispositivo.')};
@@ -62,6 +91,80 @@ function createBoards({base,stages,cars,current,open,back,race}){
   if(!profile||!confirm('¿Eliminar tu perfil online, tus tiempos públicos y fantasmas? Tus récords locales se conservan.'))return;
   try{await api('remove',{key:profile.key});persist(null);warning('Perfil eliminado.');refresh()}catch(e){warning(e.message)}
  };
+ const friendStatus=t=>$('friendStatus').textContent=t;
+ const friendView=()=>$('countryFilter').value==='friends';
+ const profileURL=()=>site+'?amigo='+profile.id;
+ function drawFriends(){
+  const active=friendView();
+  $('friendsPanel').hidden=!active;
+  $('boardTitle').textContent=active?'Clasificación de amigos':'Clasificaciones';
+  $('friendCount').textContent='Mis amigos · '+(profile?.friends.length||0)+'/30';
+  $('friendShare').hidden=!profile;
+  if(profile){
+   $('friendLink').value=profileURL();
+   $('whatsappProfile').href='https://wa.me/?text='+encodeURIComponent('Añádeme en EasyRally y compara tus tiempos con los míos. '+profileURL())
+  }
+ }
+ $('copyProfile').onclick=async()=>{
+  try{await navigator.clipboard.writeText(profileURL());friendStatus('Enlace copiado.')}
+  catch{const box=$('friendLink');box.hidden=false;box.select();friendStatus('Copia este enlace para compartirlo.')}
+ };
+ $('shareProfile').onclick=async()=>{
+  if(!navigator.share)return $('copyProfile').click();
+  try{await navigator.share({title:'EasyRally',text:'Añádeme en EasyRally',url:profileURL()})}
+  catch(e){if(e.name!=='AbortError')$('copyProfile').click()}
+ };
+ function changeFriend(id,name,remove=false){
+  if(!profile){
+   $('friendCode').value=id;$('countryFilter').value='friends';refresh();return
+  }
+  const ids=profile.friends;
+  if(id===profile.id&&!remove)return friendStatus('Ese es tu propio código.');
+  if(!remove&&ids.includes(id))return friendStatus('Ya tienes a '+name+' en tu lista.');
+  if(!remove&&ids.length>=30)return message('Ya tienes 30 amigos. Quita uno antes de añadir otro.');
+  if(remove&&!confirm('¿Quitar a '+name+' de tus amigos?'))return;
+  const friends=remove?ids.filter(c=>c!==id):[...ids,id];
+  try{localStorage.setItem(storage,JSON.stringify({...profile,friends}))}
+  catch{return message('No se pudo guardar la lista en este dispositivo.')}
+  profile.friends=friends;
+  if(friendView()){
+   $('friendCode').value='';friendStatus(remove?'Has quitado a '+name+'.':name+' ya está en tu lista.');refresh()
+  }
+ }
+ $('addFriend').onclick=async()=>{
+  const id=$('friendCode').value.trim().toUpperCase();
+  if(!profile){$('pilotForm').open=true;$('pilotAlias').focus();return}
+  if(!/^[A-F0-9]{12}$/.test(id))return friendStatus('Introduce los 12 caracteres del código.');
+  const owner=profile;
+  $('addFriend').disabled=true;friendStatus('Buscando piloto…');
+  try{
+   const {pilots}=await api('friends',{ids:[id]});
+   if(owner!==profile)return;
+   if(!pilots.length)return friendStatus('No se ha encontrado ese piloto.');
+   changeFriend(id,pilots[0].alias)
+  }catch(e){friendStatus(e.message)}finally{$('addFriend').disabled=false}
+ };
+ $('friendCode').onkeydown=e=>{if(e.key==='Enter')$('addFriend').click()};
+ function appendPilot(list,row,r){
+  const line=document.createElement('div');line.className='pilotLine';line.append(row);
+  if(r.id!==profile?.id){
+   const saved=profile?.friends.includes(r.id),remove=saved&&friendView();
+   const action=document.createElement('button');action.className='friendAction';
+   action.textContent=remove?'−':saved?'✓':'+';
+   action.disabled=saved&&!remove;
+   action.title=(remove?'Quitar de amigos a ':saved?'Ya es tu amigo · ':'Añadir a amigos a ')+r.alias;
+   action.setAttribute('aria-label',action.title);
+   action.onclick=()=>{changeFriend(r.id,r.alias,remove);if(!friendView()&&profile?.friends.includes(r.id)){action.disabled=true;action.textContent='✓';action.title='Ya es tu amigo · '+r.alias;action.setAttribute('aria-label',action.title)}};
+   line.append(action)
+  }
+  list.append(line)
+ }
+ function invitation(){
+  const id=new URLSearchParams(location.search).get('amigo')?.toUpperCase();
+  if(!id||!/^[A-F0-9]{12}$/.test(id))return;
+  show('home',true);$('friendCode').value=id;
+  friendStatus(id===profile?.id?'Este es tu código.':profile?.friends.includes(id)?'Ya tienes a este piloto en tu lista.':'Invitación recibida. Pulsa Añadir para confirmar.')
+ }
  function filters(){
   const scope=$('countryFilter').value;
   return {stage:$('stageFilter').value,mode:$('modeFilter').value,car:$('carFilter').value,
@@ -70,15 +173,18 @@ function createBoards({base,stages,cars,current,open,back,race}){
  async function refresh(){
   const seq=++pending,opts=filters(),league=opts.stage==='league';
   const list=$('boardRows');list.replaceChildren();$('myPosition').textContent='';
-  if(opts.friends&&!profile)return message('Crea un piloto y añade los códigos de tus amigos.');
+  drawFriends();
+  if(opts.friends&&!profile){
+   $('pilotForm').open=true;suggestCountry();return message('Elige tu apodo para añadir amigos y comparar tiempos.')
+  }
   message('Consultando tiempos…');
   try{
    const {rows,mine,month}=await api('board',opts);
    if(seq!==pending)return;
    message(league?month+' UTC · Hasta 1.000 puntos por tramo según tu distancia al mejor tiempo del filtro.':
     'Mejor tiempo de cada piloto · '+(opts.stage.startsWith('d')?'Reinicio a las 00:00 UTC':'Pulsa un tiempo para correr contra su fantasma.'));
-   if(!rows.length)return message('Sin registros en este filtro. Sé el primero en marcar un tiempo.');
-   if(rows[0].total>50)$('boardInfo').textContent+=' Se muestran los 50 primeros y tu posición.';
+   if(!rows.length)message('Sin registros en este filtro. Sé el primero en marcar un tiempo.');
+   if(rows[0]?.total>50)$('boardInfo').textContent+=' Se muestran los 50 primeros y tu posición.';
    if(mine){
     const gap=league?mine.prev-mine.points:mine.ms-mine.prev;
     $('myPosition').textContent='Tu puesto · '+mine.pos+' de '+mine.total+(mine.prev&&gap>0?' · A '+(league?gap+' puntos':(gap/1000).toFixed(3)+' s')+' del anterior':'')
@@ -88,7 +194,7 @@ function createBoards({base,stages,cars,current,open,back,race}){
     const driver=document.createElement('span'),sub=document.createElement('small'),score=document.createElement('b');
     driver.textContent=r.alias+' · '+r.country;sub.textContent=league?r.stages+'/12 tramos':cars.find(c=>c.id===r.car).name+' · '+r.id;
     score.textContent=league?r.points+' pts':time(r.ms);driver.append(sub);
-    row.append('#'+r.pos,driver,score);list.append(row);
+    row.append('#'+r.pos,driver,score);appendPilot(list,row,r);
     if(!league)row.onclick=async()=>{
      const ticket=++pending;
      message('Cargando fantasma de '+r.alias+'…');
@@ -100,16 +206,29 @@ function createBoards({base,stages,cars,current,open,back,race}){
      }catch(e){if(ticket===pending)message(e.message)}
     }
    }
+   const missing=opts.friends?.filter(id=>!rows.some(r=>r.id===id));
+   if(missing?.length){
+    const {pilots}=await api('friends',{ids:missing});
+    if(seq!==pending)return;
+    for(const id of missing){
+     const pilot=pilots.find(p=>p.id===id),row=document.createElement('div');
+     row.className='pilotRow';
+     row.append('–',pilot?pilot.alias+' · '+pilot.country:id,league?'Sin puntos':'Sin marca');
+     appendPilot(list,row,pilot||{id,alias:id})
+    }
+   }
   }catch(e){if(seq===pending)message(e.message)}
  }
  for(const id of ['stageFilter','modeFilter','carFilter','countryFilter'])$(id).onchange=refresh;
  $('myCountry').onclick=()=>{$('countryFilter').value=profile.country;refresh()};
  $('reloadBoard').onclick=refresh;
- function show(origin){
+ function show(origin,friends=false){
+  friendStatus('');$('friendCode').value='';$('friendLink').hidden=true;
   from=origin;drawProfile();open();
   const c=current();$('stageFilter').value=c.stage;$('modeFilter').value=c.mode;
-  $('carFilter').value='';$('countryFilter').value='';refresh()
+  $('carFilter').value='';$('countryFilter').value=friends?'friends':'';refresh()
  }
+ $('friendsOpen').onclick=()=>show('home',true);
  $('boardsOpen').onclick=()=>show('home');
  $('boardsBack').onclick=()=>{pending++;back(from)};
  function start(){
@@ -123,7 +242,7 @@ function createBoards({base,stages,cars,current,open,back,race}){
   const el=document.createElement('div');el.className='sectorGoal';
   const link=document.createElement('button');link.className='mini';link.textContent='Clasificaciones';link.onclick=()=>show('res');
   const note=document.createElement('p');el.append(note,link);$('res').append(el);
-  if(!run){note.textContent='Tiempo local · Activa tu piloto para competir online.';return}
+  if(!run){note.textContent='Tiempo local · Puedes competir en próximas carreras desde Clasificaciones.';return}
   note.textContent='Validando tiempo…';
   try{
    const ready=await run.ready;if(!ready)throw Error('Sin conexión en la salida. Tiempo solo local.');
@@ -132,5 +251,5 @@ function createBoards({base,stages,cars,current,open,back,race}){
     (world.prev&&world.ms>world.prev?' · A '+((world.ms-world.prev)/1000).toFixed(3)+' s del anterior':'')
   }catch(e){note.textContent=e.message}
  }
- return {start,finish}
+ return {askPilot,start,finish,invitation}
 }
