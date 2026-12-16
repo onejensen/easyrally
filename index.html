@@ -416,6 +416,8 @@ img.flag{width:26px;height:19px;border-radius:3px;box-shadow:0 0 0 1px #182f4826
 #hiscore{order:2;margin:auto 0;width:min(340px,100%);flex:none;background:#040a15f2;color:#fff;border:2px solid var(--edge);border-top:5px solid var(--red);border-radius:4px;padding:14px 14px 12px;box-shadow:0 0 0 3px #040a15,0 14px 40px #000a;
  clip-path:polygon(0 0,calc(100% - 22px) 0,100% 22px,100% 100%,22px 100%,0 calc(100% - 22px))}
 #hiscore[hidden],#quitGame[hidden]{display:none}
+.tile.lock{opacity:.55;filter:grayscale(.7)}#events button:disabled{opacity:.6}
+.demoRes{margin:8px 0;font-size:14px;color:var(--yel,#ffd21a)}
 #hiscore header{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
 #hiscore header b{font:400 27px/1 Racing,Fredoka,sans-serif;color:var(--yel);text-shadow:2px 2px 0 var(--red),4px 4px 0 #000;transform:skewX(-8deg)}
 #hsMode{font:700 12px Chakra;letter-spacing:.16em;text-transform:uppercase;color:var(--sky)}
@@ -494,7 +496,7 @@ img.flag{width:26px;height:19px;border-radius:3px;box-shadow:0 0 0 1px #182f4826
 </div>
 
 <div id="menu">  <div class="card hub" id="home">
-    <div class="hero"><small>RALLY  •  12 TRAMOS</small><h1>Easy<span>Rally</span></h1></div>
+    <div class="hero"><small id="heroTag">RALLY  •  12 TRAMOS</small><h1>Easy<span>Rally</span></h1></div>
     <div class="hubBody">
       <button class="launch go" id="quick"></button>
       <div class="routes">
@@ -780,7 +782,11 @@ const CHIPS={agua:{c:[0xd8ecf8,0xffffff],n:2,s:[.04,.09]},grava:{c:[0x9c7444,0x8
 const STATL=['Punta','Aceleración','Agarre','Derrape'];
 let STG=STAGES[0],SUR=SURF.grava,CAR=CARS[1];
 let stI=0,carI=1;
+// demo web: la versión para Cloudflare define window.ER_DEMO; escritorio y móvil son el juego completo
+const DEMO=!!window.ER_DEMO,DEMO_ST=3,DEMO_CARS=['chispa','trueno','clasico'],STEAM_TXT='Próximamente en Steam';
+const stOK=i=>!DEMO||i<DEMO_ST||i===NB,carOK=i=>!DEMO||DEMO_CARS.includes(CARS[i].id);
 try{const s=JSON.parse(localStorage.getItem('easyrally.sel')||'null');if(s){stI=clamp(s.st|0,0,STAGES.length-1);carI=clamp(s.car|0,0,CARS.length-1)}}catch(e){}
+if(!stOK(stI))stI=0;if(!carOK(carI))carI=1;
 // Las marcas anteriores a la separación no acreditan el modo. Se conservan como histórico.
 const modeKey=key=>key+'.'+CFG.mode;
 function readTimes(key){
@@ -804,6 +810,8 @@ let CHAL=null;
    if(mode)selectMode(mode);
    CHAL={id,t:t/100,car:c?c.name:'',mode};stI=k
   }else if(/^d\d{8}$/.test(id)){CHAL={old:true};stI=NB}}}
+// un reto de un tramo que la demo no incluye: se ignora y se queda el tramo de la demo
+if(!stOK(stI)){stI=0;CHAL=null}
 
 // ---------- estado del tramo ----------
 let N=0,SEG=1,W=9,LEN=0,PX,PZ,TX,TZ,ANG,RY,CUR,notes=[],START=0,FIN=0,SPL=[],WL=-1e9,HALF=1200;
@@ -2214,7 +2222,7 @@ const seasonOf=i=>i>=6&&i<12?1:0;
 const champRec=(se=seasonOf(stI))=>{try{return JSON.parse(localStorage.getItem(modeKey(SEASONS[se].key))||'null')}catch(e){return null}};
 function champStage(k){$('res').classList.add('hide');const i=champ.list[k];stI=i;if(STG!==STAGES[i])buildStage(i);start();toast('Tramo '+(k+1)+' de '+champ.list.length+' · '+STG.name)}
 function startChamp(){career=false;const se=champ&&champ.se!=null?champ.se:seasonOf(stI);champ={times:[],se,list:SEASONS[se].st};saveCup();champStage(0)}
-$('bChamp').onclick=startChamp;
+$('bChamp').onclick=()=>DEMO?demoMsg('Los campeonatos están en el juego completo'):startChamp();
 function finish(){const champLast=!!champ&&champ.times.length+1===champ.list.length;state='done';brakeRails.visible=false;freeze(true);beep(880,.25);crowdFinish();const tot=raceT,r=recs[STG.id];let rec=false;
  const trace=gRec.slice();
  const times=sectorTimes(splits,tot),best=bestSectors();
@@ -2243,12 +2251,12 @@ function finish(){const champLast=!!champ&&champ.times.length+1===champ.list.len
  else{say(ch?(won?'¡Reto superado!':'¡Meta! Casi lo tienes'):m?'¡Meta! Medalla de '+MED_N[m]:'¡Meta! Buen tramo');const {rows,goal}=validSectors(times)?sectorReport(times,best):{rows:'',goal:''};
  const nk=m?m-1:3,nx=nk?`<p class="sub">Siguiente: ${MED_E[nk]} ${MED_N[nk]} en ${fmt(medT(nk))} · te faltan ${secs(tot-medT(nk))}</p>`:'';
   const chl=ch?(won?`<p class="win">¡Reto superado por ${secs(CHAL.t-tot)}!</p>`:`<p class="lose">Te faltan ${secs(tot-CHAL.t)} para ganar el reto (${fmt(CHAL.t)})</p>`):'';
-  $('res').innerHTML=`${m?`<div class="medal" role="img" aria-label="Medalla de ${MED_N[m]}">${MED_E[m]}</div>`:''}<h1>${rec?'¡Récord!':'¡Meta!'}</h1><p class="sub">${STG.daily?'Tramo del día · '+DLBL:STG.name+' · '+STG.sub} · ${CAR.name}</p>${chl}<table class="res">${rows}<tr><td>Total</td><td><b>${fmt(tot)}</b></td></tr><tr><td>Récord del tramo</td><td>${fmt(R.t)} · ${R.car}</td></tr>${!rec&&r?`<tr><td>Diferencia</td><td>${fmtD(tot-r.t)}</td></tr>`:''}</table>${goal}${nx}<div class="gos"><button class="go" id="bAgain">Repetir</button><button class="go sh" id="bShare">Retar a un amigo</button><button class="go alt" id="bMenu">Cambiar tramo</button><div class="sub" id="shMsg" style="flex-basis:100%"></div></div>`}
+  $('res').innerHTML=`${m?`<div class="medal" role="img" aria-label="Medalla de ${MED_N[m]}">${MED_E[m]}</div>`:''}<h1>${rec?'¡Récord!':'¡Meta!'}</h1><p class="sub">${STG.daily?'Tramo del día · '+DLBL:STG.name+' · '+STG.sub} · ${CAR.name}</p>${chl}<table class="res">${rows}<tr><td>Total</td><td><b>${fmt(tot)}</b></td></tr><tr><td>Récord del tramo</td><td>${fmt(R.t)} · ${R.car}</td></tr>${!rec&&r?`<tr><td>Diferencia</td><td>${fmtD(tot-r.t)}</td></tr>`:''}</table>${goal}${nx}${DEMO?`<p class="demoRes">Demo · 3 de 12 tramos y 3 de 6 coches · <b>${STEAM_TXT}</b></p>`:''}<div class="gos"><button class="go" id="bAgain">Repetir</button><button class="go sh" id="bShare">Retar a un amigo</button><button class="go alt" id="bMenu">Cambiar tramo</button><div class="sub" id="shMsg" style="flex-basis:100%"></div></div>`}
  {const L=achFinish(tot,rec,r,m,ch&&won,champLast),pos=L.findIndex(x=>x.t===+tot.toFixed(2));const tb=$('res').querySelector('table.res');
   if(tb&&!champLast&&L.length>1)tb.insertAdjacentHTML('afterend',`<p class="sub">Tus mejores en ${CFG.mode}: ${L.map((x,i)=>`<span${i===pos?' style="font-weight:700;color:#c63f20"':''}>${i+1}.º ${fmt(x.t)}</span>`).join(' · ')}</p>`)}
  boards.finish(Math.round(tot*1000),splits.map(t=>Math.round(t*1000)),trace);
  if(reward)$('res').insertAdjacentHTML('afterbegin','<div class="sectorGoal">'+reward+'</div>');
- if(career&&stI+1<NB)$('bAgain').insertAdjacentHTML('beforebegin','<button class="go" id="continueTour">Siguiente · '+STAGES[stI+1].name+'</button>');
+ if(career&&stI+1<NB&&stOK(stI+1))$('bAgain').insertAdjacentHTML('beforebegin','<button class="go" id="continueTour">Siguiente · '+STAGES[stI+1].name+'</button>');
  const on=(id,f)=>{const b=$(id);if(b)b.onclick=f};
  on('continueTour',()=>runTour(stI+1));
  on('bAgain',()=>start());on('bNext',()=>champStage(champ.times.length));on('bChampAgain',startChamp);on('bShare',()=>share(tot));on('bMenu',()=>{champ=null;showPick()});
@@ -2277,8 +2285,8 @@ function flag(st){
 }
 const difficulty={chispa:0,trueno:1,clasico:2,furia:3,halcon:2,pulga:1};
 const levels=['Novato','Medio','Experto','Extremo'];
-$('stList').innerHTML=STAGES.slice(0,NB).map((s,i)=>(i%6?'':`<div class="sea">${SEASONS[i/6|0].name}</div>`)+`<button class="tile" data-i="${i}">${flag(s)}<b>${s.name}</b><small>${SURF[s.surf].name} · ${km(s.len)}</small><span class="tm"></span></button>`).join('');
-$('carList').innerHTML=CARS.map((c,i)=>`<button class="tile" data-i="${i}"><b>${c.name}</b><small>${c.cls}</small><em class="d${difficulty[c.id]}">${levels[difficulty[c.id]]}</em></button>`).join('');
+$('stList').innerHTML=STAGES.slice(0,NB).map((s,i)=>(i%6?'':`<div class="sea">${SEASONS[i/6|0].name}</div>`)+`<button class="tile${stOK(i)?'':' lock'}" data-i="${i}">${flag(s)}<b>${s.name}</b><small>${stOK(i)?SURF[s.surf].name+' · '+km(s.len):'🔒 Juego completo'}</small><span class="tm"></span></button>`).join('');
+$('carList').innerHTML=CARS.map((c,i)=>`<button class="tile${carOK(i)?'':' lock'}" data-i="${i}"><b>${c.name}</b><small>${carOK(i)?c.cls:'🔒 Juego completo'}</small><em class="d${difficulty[c.id]}">${levels[difficulty[c.id]]}</em></button>`).join('');
 function refreshMenu(){markColor();
  $('bGo').textContent=returnTo==='series'?'Confirmar coche':'Correr · '+STG.name;
  $('garageName').textContent=CAR.name+' · '+levels[difficulty[CAR.id]];dirtyView=true;$('bCfg').textContent='Ajustes · '+CFG.mode;document.querySelectorAll('#stList .tile').forEach(b=>b.classList.toggle('on',+b.dataset.i===stI));
@@ -2295,12 +2303,13 @@ function refreshMenu(){markColor();
  $('stRec').textContent=CFG.mode+' · '+$('stRec').textContent;
  if(legacyTimes[STG.id]?.t)$('stRec').textContent+=' · Histórico sin modo: '+fmt(legacyTimes[STG.id].t);
  $('carStats').innerHTML=CAR.st.map((v,k)=>`<span>${STATL[k]}</span><div class="pips" aria-label="${v} de 5">${[0,1,2,3,4].map(j=>`<span class="${j<v?'f':''}"></span>`).join('')}</div>`).join('')}
-function pickStage(i){if(i!==stI){stI=i;saveSel();buildStage(stI)}refreshMenu()}
+function demoMsg(t){const e=$('achT');e.innerHTML=`🔒 ${t}<small>Demo · ${STEAM_TXT}</small>`;e.classList.add('on');clearTimeout(demoMsg.t);demoMsg.t=setTimeout(()=>e.classList.remove('on'),2600)}
+function pickStage(i){if(!stOK(i))return demoMsg(STAGES[i].name+' está en el juego completo');if(i!==stI){stI=i;saveSel();buildStage(stI)}refreshMenu()}
 $('stList').onclick=e=>{const b=e.target.closest('.tile');if(b)pickStage(+b.dataset.i)};
 $('dTile').innerHTML=`<span class="dn">${TODAY.getUTCDate()}<small>${DLBL.replace(/^\d+\s*/,'')}</small></span><span><b>${flag(DAILY)} Tramo del día</b><small>Nuevo cada día · ${DAILY.base.name} · ${SURF[DAILY.surf].name} · ${km(DAILY.len)}</small></span><span class="tm"></span>`;
 $('dTile').onclick=()=>pickStage(NB);
 $('chal').onclick=()=>{if(CHAL&&!CHAL.old){if(CHAL.mode)selectMode(CHAL.mode);pickStage(STAGES.findIndex(s=>s.id===CHAL.id))}};
-$('carList').onclick=e=>{const b=e.target.closest('.tile');if(!b)return;const i=+b.dataset.i;if(i!==carI){carI=i;livery=teamColors[CARS[i].id];saveSel();buildCar(carI)}refreshMenu()};
+$('carList').onclick=e=>{const b=e.target.closest('.tile');if(!b)return;const i=+b.dataset.i;if(!carOK(i))return demoMsg('El '+CARS[i].name+' está en el juego completo');if(i!==carI){carI=i;livery=teamColors[CARS[i].id];saveSel();buildCar(carI)}refreshMenu()};
 {const sw=$('sw');sw.innerHTML=LIV.map((l,i)=>`<button aria-label="Colores ${i+1}" data-i="${i}" style="background:linear-gradient(135deg,${hx(l.b)} 55%,${hx(l.s)} 55% 72%,${hx(l.a)} 72%)"></button>`).join('');
 
  sw.onclick=e=>{const b=e.target.closest('button');if(!b)return;setLivery(+b.dataset.i);markColor()}}
@@ -2339,8 +2348,8 @@ function saveCup(){
 function home(){
  career=false;champ=null;returnTo='home';
  $('quick').textContent='Jugar · '+STG.name+' · '+CFG.mode;
- $('rank').textContent=licence()+' · '+completed()+'/12';
- $('cupSummary').textContent=resumeCup?'Continuar · tramo '+(resumeCup.times.length+1):'2 temporadas';
+ $('rank').textContent=licence()+' · '+(DEMO?Math.min(completed(),DEMO_ST)+'/'+DEMO_ST:completed()+'/12');
+ $('cupSummary').textContent=DEMO?'🔒 Juego completo':resumeCup?'Continuar · tramo '+(resumeCup.times.length+1):'2 temporadas';
  $('trackSummary').innerHTML=flag(STG)+' '+STG.name;
  $('carSummary').textContent=CAR.name+' · '+levels[difficulty[CAR.id]];
  $('today').innerHTML=flag(DAILY)+'  Reto diario · '+DAILY.base.name;
@@ -2354,7 +2363,7 @@ function picker(pane,back='home'){
  showCard('pick');refreshMenu()
 }
 function runTour(i){
- if(i>completed()||i>=NB)return;
+ if(i>completed()||i>=NB||!stOK(i))return;
  champ=null;career=true;pickStage(i);start()
 }
 function series(type){
@@ -2368,10 +2377,10 @@ function series(type){
  if(type==='tour'){
   const n=completed();
   $('seriesInfo').textContent='Licencia '+licence()+' · '+stars()+'/36 ★ · '+(n<12?'Termina cada tramo para abrir el siguiente.':'¡Temporada completa! Mejora tus medallas.')+' Pinturas especiales al terminar 3 y 6 tramos.';
-  if(n<NB)row('Continuar · '+STAGES[n].name,()=>runTour(n),false,true);
-  STAGES.slice(0,NB).forEach((s,i)=>row(flag(s)+(i+1)+'. '+s.name+'<span>'+(i>n?'Bloqueado':i===n?'Salida':tourScores[i]===1?'Meta':'★'.repeat(tourScores[i]-1))+'</span>',()=>runTour(i),i>n))
+  if(n<NB&&stOK(n))row('Continuar · '+STAGES[n].name,()=>runTour(n),false,true);
+  STAGES.slice(0,NB).forEach((s,i)=>row(flag(s)+(i+1)+'. '+s.name+'<span>'+(!stOK(i)?'🔒 Juego completo':i>n?'Bloqueado':i===n?'Salida':tourScores[i]===1?'Meta':'★'.repeat(tourScores[i]-1))+'</span>',()=>runTour(i),i>n||!stOK(i)))
  }else{
-  $('seriesInfo').textContent='Seis tramos con el mismo coche. Supera tu mejor tiempo total. Al empezar otro campeonato se sustituye el guardado.';
+  $('seriesInfo').textContent=DEMO?'Los campeonatos están en el juego completo · '+STEAM_TXT:'Seis tramos con el mismo coche. Supera tu mejor tiempo total. Al empezar otro campeonato se sustituye el guardado.';
   if(resumeCup)row('Reanudar T'+(resumeCup.se+1)+' · '+CARS[resumeCup.car].name+' · '+(resumeCup.times.length+1)+'/6',()=>{
    const c=resumeCup;carI=c.car;livery=teamColors[CARS[carI].id];buildCar(carI);
    if(Object.hasOwn(handling,c.mode)){selectMode(c.mode);saveCfg()}
@@ -2379,7 +2388,7 @@ function series(type){
   },false,true);
   SEASONS.forEach((s,i)=>row('<div>'+s.name+'<small>'+s.st.map(k=>flag(STAGES[k])).join(' ')+'</small></div><span>'+(champRec(i)?fmt(champRec(i).t):'Salir')+'</span>',()=>{
    champ={se:i};startChamp()
-  }))
+  },DEMO))
  }
 }
 $('quick').onclick=()=>start();
@@ -2390,6 +2399,7 @@ $('tabCars').onclick=()=>picker('cars',returnTo);$('tabTracks').onclick=()=>pick
 $('backHome').onclick=home;$('pickBack').onclick=()=>returnTo==='series'?series(seriesType):home();
 $('editCar').onclick=()=>picker('cars','series');
 $('options').onclick=()=>openCfg('home');
+if(DEMO){$('heroTag').textContent='DEMO  •  '+STEAM_TXT.toUpperCase();document.body.classList.add('demo')}
 // Salir solo existe en la versión de escritorio (en web y móvil lo cierra el sistema)
 if(NAT.quit){$('quitGame').hidden=false;$('quitGame').onclick=()=>NAT.quit()}
 $('awards').onclick=()=>{drawAch();showCard('ach')};
@@ -2796,15 +2806,16 @@ const boards=createBoards({
  stages:STAGES,cars:CARS,current:()=>({stage:STG.id,car:CAR.id,mode:CFG.mode}),
  open:()=>showCard('boards'),back:origin=>showCard(origin),settings:()=>openCfg('boards'),
  race:(stage,carId,mode,trace,name)=>{
-  career=false;champ=null;carI=CARS.findIndex(c=>c.id===carId);
-  selectMode(mode);saveCfg();livery=teamColors[carId];buildCar(carI);
+  const si=STAGES.findIndex(s=>s.id===stage);if(!stOK(si))return demoMsg(STAGES[si].name+' está en el juego completo');
+  career=false;champ=null;const ci=CARS.findIndex(c=>c.id===carId);if(carOK(ci)){carI=ci;livery=teamColors[carId]}
+  selectMode(mode);saveCfg();buildCar(carI);
   pickStage(STAGES.findIndex(s=>s.id===stage));saveSel();
   rivalTrace=trace;start();toast('Fantasma · '+name)
  }
 });
 // ---------- panel de mejores tiempos: rota solo por los tramos en el inicio, sigue al tramo elegido ----------
 const HS={id:null,seq:0,at:0,card:'home'};
-const hsIds=()=>[...new Set([STG.id,DAILY.id,...STAGES.slice(0,NB).map(s=>s.id)])];
+const hsIds=()=>[...new Set([STG.id,DAILY.id,...STAGES.slice(0,NB).filter((s,i)=>stOK(i)).map(s=>s.id)])];
 function hsLocal(id){
  const out=[];
  for(const k of [1,2,3]){const t=medT(k,id);if(t)out.push({alias:MED_N[k][0].toUpperCase()+MED_N[k].slice(1),sub:'Medalla',t})}
