@@ -1,5 +1,5 @@
 // Cada instalación mantiene una clave aleatoria privada. Solo se muestra el código público.
-function createBoards({site,base,stages,cars,current,open,back,race}){
+function createBoards({site,base,stages,cars,current,open,back,race,settings}){
  const $=id=>document.getElementById(id);
  const storage='easyrally.pilot.v1',modes=['Arcade','Sport','Pro'];
  let profile=null,currentRun=null,pending=0,from='home';
@@ -31,11 +31,11 @@ function createBoards({site,base,stages,cars,current,open,back,race}){
  option('carFilter','Todos los coches','');
  for(const c of cars)option('carFilter',c.name,c.id);
  function drawProfile(){
-  $('pilotSummary').textContent=profile?profile.alias+' · '+profile.id+' · '+(profile.active?'Competición online':'Solo local'):'Elige tu apodo';
+  $('pilotSummary').textContent=profile?'Piloto: '+profile.alias+' · '+label.of(profile.country)+' · '+(profile.active?'Código '+profile.id:'Solo local')+' — Cambiar en Ajustes ›':'Elige tu apodo para competir ›';
   $('pilotAlias').value=profile?.alias||'';$('pilotCountry').value=profile?.country||'';
   $('pauseOnline').hidden=!profile?.active;$('erasePilot').hidden=!profile;
   $('myCountry').hidden=!profile;$('myCountry').textContent=profile?label.of(profile.country):'';
-  $('savePilot').textContent=profile?(profile.active?'Guardar cambios':'Volver a competir'):'Competir con este apodo'
+  $('savePilot').textContent=profile&&!profile.active?'Volver a competir':'Guardar'
  }
  function persist(p){
   if(p)localStorage.setItem(storage,JSON.stringify(p));else localStorage.removeItem(storage);
@@ -44,23 +44,37 @@ function createBoards({site,base,stages,cars,current,open,back,race}){
  const dialog=$('firstPilot'),countrySelect=$('pilotCountry');
  let localOnly=false,resume=null,suggestion=null;
  try{localOnly=localStorage.getItem(storage+'.local')==='1'}catch{}
- async function suggestCountry(){
-  if(profile||countrySelect.value||navigator.onLine===false)return;
+ const byLanguage=()=>{
+  for(const l of navigator.languages||[navigator.language]){
+   const r=/[-_]([A-Za-z]{2})$/.exec(l||'')?.[1]?.toUpperCase();if(regions.includes(r))return r
+  }
+  return null
+ };
+ async function detectCountry(){
   suggestion??=api('country',{}).then(r=>r.country).catch(()=>null);
-  const c=await suggestion;
-  if(!profile&&!countrySelect.value&&regions.includes(c))countrySelect.value=c;
-  if(!c)suggestion=null
+  let c=await suggestion;
+  if(!regions.includes(c)){suggestion=null;c=byLanguage()}
+  return c
  }
- $('pilotForm').ontoggle=()=>{if($('pilotForm').open)suggestCountry()};
+ async function suggestCountry(){
+  if(profile||countrySelect.value)return;
+  const c=await detectCountry();
+  if(!profile&&!countrySelect.value&&c)countrySelect.value=c
+ }
+ drawProfile();suggestCountry();
+ function openDialog(next){
+  if(dialog.open)return;
+  resume=next;drawProfile();warning('');dialog.classList.remove('needCountry');
+  $('pilotSlot').append($('pilotFields'));
+  dialog.showModal();$('pilotAlias').focus();suggestCountry()
+ }
  function askPilot(next){
   if(profile||localOnly||navigator.onLine===false)return false;
-  if(dialog.open)return true;
-  resume=next;drawProfile();warning('');
-  $('pilotSlot').append($('pilotFields'));$('savePilot').textContent='Competir y correr';
-  dialog.showModal();$('pilotAlias').focus();suggestCountry();return true
+  if(!dialog.open)openDialog(next);
+  return true
  }
  function continueRace(){
-  dialog.close();$('pilotForm').append($('pilotFields'));
+  dialog.close();$('pilotHome').append($('pilotFields'));
   const next=resume;resume=null;next()
  }
  $('localRace').onclick=()=>{
@@ -74,15 +88,17 @@ function createBoards({site,base,stages,cars,current,open,back,race}){
  const warning=t=>$('pilotError').textContent=t;
  $('savePilot').onclick=async()=>{
   const friends=profile?.friends||[];
-  const alias=$('pilotAlias').value.trim(),country=$('pilotCountry').value;
-  if(!country)return warning('Selecciona tu país para competir.');
+  const alias=$('pilotAlias').value.trim();
+  if(!countrySelect.value&&!profile){warning('Detectando tu país…');const c=await detectCountry();if(c&&!countrySelect.value)countrySelect.value=c}
+  const country=countrySelect.value;
+  if(!country){dialog.classList.add('needCountry');return warning('No hemos podido detectar tu país. Elígelo en la lista.')}
   if(!/^([\p{L}\p{N}_-]){3,18}$/u.test(alias))return warning('Elige un apodo de 3 a 18 letras, números o guiones.');
   const key=profile?.key||Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,'0')).join('');
   $('savePilot').disabled=true;warning('Guardando…');
   try{
    localStorage.setItem(storage+'.check','1');localStorage.removeItem(storage+'.check');
    const {id}=await api('profile',{key,alias,country});
-   persist({id,key,alias,country,friends,active:true});warning('');$('pilotForm').open=false;
+   persist({id,key,alias,country,friends,active:true});warning(dialog.open?'':'Guardado.');
    if(dialog.open)continueRace();else refresh()
   }catch(e){warning(e.message)}finally{$('savePilot').disabled=false}
  };
@@ -133,7 +149,7 @@ function createBoards({site,base,stages,cars,current,open,back,race}){
  }
  $('addFriend').onclick=async()=>{
   const id=$('friendCode').value.trim().toUpperCase();
-  if(!profile){$('pilotForm').open=true;$('pilotAlias').focus();return}
+  if(!profile)return openDialog(refresh);
   if(!/^[A-F0-9]{12}$/.test(id))return friendStatus('Introduce los 12 caracteres del código.');
   const owner=profile;
   $('addFriend').disabled=true;friendStatus('Buscando piloto…');
@@ -175,7 +191,7 @@ function createBoards({site,base,stages,cars,current,open,back,race}){
   const list=$('boardRows');list.replaceChildren();$('myPosition').textContent='';
   drawFriends();
   if(opts.friends&&!profile){
-   $('pilotForm').open=true;suggestCountry();return message('Elige tu apodo para añadir amigos y comparar tiempos.')
+   openDialog(refresh);return message('Elige tu apodo para añadir amigos y comparar tiempos.')
   }
   message('Consultando tiempos…');
   try{
@@ -220,12 +236,27 @@ function createBoards({site,base,stages,cars,current,open,back,race}){
   }catch(e){if(seq===pending)message(e.message)}
  }
  for(const id of ['stageFilter','modeFilter','carFilter','countryFilter'])$(id).onchange=refresh;
+ $('pilotSummary').onclick=()=>profile?settings():openDialog(refresh);
  $('myCountry').onclick=()=>{$('countryFilter').value=profile.country;refresh()};
- $('reloadBoard').onclick=refresh;
- function show(origin,friends=false){
+ // las clasificaciones se refrescan solas mientras la pantalla está abierta
+ const live=()=>!$('boards').classList.contains('hide')&&!$('menu').classList.contains('hide')&&!document.hidden;
+ setInterval(()=>{if(live()&&!$('boardInfo').textContent.startsWith('Cargando fantasma'))refresh()},30000);
+ addEventListener('online',()=>{if(live())refresh()});
+ document.addEventListener('visibilitychange',()=>{if(live())refresh()});
+ // tabla corta para el panel lateral del menú: misma consulta, cacheada 45 s
+ const cache=new Map();
+ async function top(stage,mode){
+  const k=stage+'|'+mode,hit=cache.get(k);
+  if(hit&&Date.now()-hit.at<45000)return hit.value;
+  const value=api('board',{stage,mode,car:'',country:'',friends:null,key:profile?.key}).then(r=>({rows:r.rows,mine:r.mine}));
+  cache.set(k,{at:Date.now(),value});
+  value.catch(()=>cache.delete(k));
+  return value
+ }
+ function show(origin,friends=false,stage){
   friendStatus('');$('friendCode').value='';$('friendLink').hidden=true;
   from=origin;drawProfile();open();
-  const c=current();$('stageFilter').value=c.stage;$('modeFilter').value=c.mode;
+  const c=current();$('stageFilter').value=stage||c.stage;$('modeFilter').value=c.mode;
   $('carFilter').value='';$('countryFilter').value=friends?'friends':'';refresh()
  }
  $('friendsOpen').onclick=()=>show('home',true);
@@ -251,5 +282,5 @@ function createBoards({site,base,stages,cars,current,open,back,race}){
     (world.prev&&world.ms>world.prev?' · A '+((world.ms-world.prev)/1000).toFixed(3)+' s del anterior':'')
   }catch(e){note.textContent=e.message}
  }
- return {askPilot,start,finish,invitation}
+ return {askPilot,start,finish,invitation,top,show,me:()=>profile?.id}
 }
