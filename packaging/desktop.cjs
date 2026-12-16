@@ -5,6 +5,7 @@ const fs=require('node:fs');
  fs.mkdirSync(dir,{recursive:true});
  fs.cpSync('www',dir+'/www',{recursive:true});
  fs.copyFileSync('main.cjs',dir+'/main.cjs');
+ fs.copyFileSync('preload.cjs',dir+'/preload.cjs');
  const {name,version,main}=require('./package.json');
  fs.writeFileSync(dir+'/package.json',JSON.stringify({name,version,main}));
  for(const [platform,arch] of [['darwin','arm64'],['linux','x64'],['win32','x64'],['darwin','x64']]){

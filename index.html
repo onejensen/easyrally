@@ -88,6 +88,23 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;backgrou
 #pad .tiltHint{display:none;position:absolute;left:max(24px,env(safe-area-inset-left));bottom:max(26px,env(safe-area-inset-bottom));font:600 14px Fredoka,sans-serif;color:var(--ink);background:var(--card);border-radius:14px;padding:8px 14px;opacity:.8}
 @media (max-width:560px){#note{top:calc(max(10px,env(safe-area-inset-top)) + 112px)}}
 body.tilt #pad .hint{display:none}body.autogas #gas{display:none}body.autogas #btns{justify-items:center}body.autogas #brk{grid-column:1;grid-row:2;width:104px;height:104px;font-size:17px}body.autogas #hb{grid-column:1;grid-row:1;width:76px;height:76px}body.tilt #arR{display:none}#note.brake small{color:#fff}#note.brake{animation:nb .35s ease-in-out infinite alternate}@keyframes nb{to{transform:translateX(-50%) scale(1.1)}}@media (prefers-reduced-motion:reduce){#note.brake{animation:none}}body.tilt #pad .tiltHint{display:block}
+/* móviles: mandos y marcadores más compactos para que no tapen la pista */
+@media (max-height:500px),(max-width:560px){
+ .arw{width:64px;height:64px}.arw svg{width:28px;height:28px}#pad .hint{gap:14px;bottom:max(16px,env(safe-area-inset-bottom))}
+ #btns{gap:10px;right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom))}
+ #gas{width:66px;height:66px;box-shadow:0 5px 0 #2f9a5d}
+ #brk,body.autogas #brk{width:76px;height:76px;font-size:14px;box-shadow:0 4px 0 #d4553c}
+ #hb,body.autogas #hb{width:58px;height:58px;font-size:11px;box-shadow:0 4px 0 #d9a800}
+ #knob{width:96px;height:96px;margin:-48px 0 0 -48px}#knob i{width:42px;height:42px;margin:-21px}
+}
+@media (orientation:landscape) and (max-height:500px){
+ .chip{padding:4px 9px;border-radius:12px}.chip small{font-size:11px}.chip b{font-size:17px}
+ .hud .mini{height:36px;min-width:36px;padding:0 9px;font-size:12px;border-radius:11px}
+ #map{width:72px;height:72px}
+ #spd b{font-size:26px}#bal{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 66px)}
+ #note{top:calc(max(10px,env(safe-area-inset-top)) + 44px)}#note svg{width:34px;height:34px}#note small{font-size:13px}
+}
+#btns{transform:scale(var(--tz,1));transform-origin:100% 100%}#pad .hint{transform:scale(var(--tz,1));transform-origin:0 100%}
 @media (hover:hover) and (pointer:fine){#pad,#btns{display:none}.keys{display:block}.touchOnly{display:none!important}}
 /* menú */
 @keyframes finIn{from{opacity:0}}@keyframes finCard{from{opacity:0;transform:translateY(18px) scale(.97)}}
@@ -135,14 +152,14 @@ table.res td{padding:3px 10px;text-align:right;font-variant-numeric:tabular-nums
 table.res td:first-child{text-align:left;opacity:.7}
 .err{color:#c9472c}
 @media (max-width:440px){.grid4{grid-template-columns:repeat(2,1fr)}.card{padding:16px}.card h1{font-size:38px}}
-@media (orientation:landscape) and (max-height:520px){.card#pick{max-width:860px;display:grid;grid-template-columns:1fr 1fr;gap:0 22px;padding:14px 20px}.card#pick .colC{grid-column:1/-1;display:flex;align-items:center;gap:16px}.card#pick .how{margin:0;flex:1}.card h1{font-size:34px}.sec{margin:8px 0 5px}#map{width:84px;height:84px}}
+@media (orientation:landscape) and (max-height:520px){.card#pick{max-width:860px;display:grid;grid-template-columns:1fr 1fr;gap:0 22px;padding:14px 20px}.card#pick .colC{grid-column:1/-1;display:flex;align-items:center;gap:16px}.card#pick .how{margin:0;flex:1}.card h1{font-size:34px}.sec{margin:8px 0 5px}#map{width:72px;height:72px}}
 @media (max-width:600px) and (orientation:portrait){
  .chip{padding:4px 9px;border-radius:13px}.chip small{font-size:11px}.chip b{font-size:18px}.left{gap:6px}#cLeft{display:none}
  .right{flex-wrap:wrap;justify-content:flex-end;gap:6px;max-width:136px}.mini{min-width:40px;width:40px;height:40px;padding:0;border-radius:12px}.mini svg{display:block}.mini span{display:none}
  #map{width:80px;height:80px}
  #spd{bottom:auto;left:auto;transform:none;right:max(12px,env(safe-area-inset-right));top:calc(max(10px,env(safe-area-inset-top)) + 146px)}#spd b{font-size:26px}
  #note{top:calc(max(10px,env(safe-area-inset-top)) + 58px)}#prog{top:26%;height:clamp(120px,26vh,220px)}}
-@media (orientation:landscape) and (max-height:520px){#prog{top:21%;height:36vh}.chip b{font-size:19px}.chip small{font-size:12px}}
+@media (orientation:landscape) and (max-height:520px){#prog{top:21%;height:36vh}}
 @media (prefers-reduced-motion:reduce){.big,#note{transition:none}}
 /* tramo del día, medallas, retos */
 .tm{font-size:15px;line-height:1;min-height:15px}
@@ -398,7 +415,7 @@ img.flag{width:26px;height:19px;border-radius:3px;box-shadow:0 0 0 1px #182f4826
 /* ---- panel MEJORES TIEMPOS ---- */
 #hiscore{order:2;margin:auto 0;width:min(340px,100%);flex:none;background:#040a15f2;color:#fff;border:2px solid var(--edge);border-top:5px solid var(--red);border-radius:4px;padding:14px 14px 12px;box-shadow:0 0 0 3px #040a15,0 14px 40px #000a;
  clip-path:polygon(0 0,calc(100% - 22px) 0,100% 22px,100% 100%,22px 100%,0 calc(100% - 22px))}
-#hiscore[hidden]{display:none}
+#hiscore[hidden],#quitGame[hidden]{display:none}
 #hiscore header{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
 #hiscore header b{font:400 27px/1 Racing,Fredoka,sans-serif;color:var(--yel);text-shadow:2px 2px 0 var(--red),4px 4px 0 #000;transform:skewX(-8deg)}
 #hsMode{font:700 12px Chakra;letter-spacing:.16em;text-transform:uppercase;color:var(--sky)}
@@ -487,7 +504,7 @@ img.flag{width:26px;height:19px;border-radius:3px;box-shadow:0 0 0 1px #182f4826
         <button id="cars"><b>Garaje</b><small id="carSummary"></small></button>
       </div>
       <button id="today"></button><div class="bar"><button id="boardsOpen">Clasificaciones</button><button id="friendsOpen">Amigos</button></div>
-      <div class="bar"><button id="options">Ajustes</button><button id="awards">Logros</button></div>
+      <div class="bar"><button id="options">Ajustes</button><button id="awards">Logros</button><button id="quitGame" hidden>Salir</button></div>
     </div>
   </div>
   <aside id="hiscore" aria-label="Mejores tiempos" hidden>
@@ -577,6 +594,8 @@ img.flag{width:26px;height:19px;border-radius:3px;box-shadow:0 0 0 1px #182f4826
     <div class="sec">Conducción</div>
     <div class="seg" id="driveSeg"><button data-mode="Arcade">Arcade</button><button data-mode="Sport">Sport</button><button data-mode="Pro">Pro</button></div>
     <p class="sub" id="driveInfo"></p>
+    <div class="sec">Ayuda a la frenada</div><div class="seg" id="baSeg"><button data-ba="0">No</button><button data-ba="1">Sí</button></div>
+    <p class="sub" id="baInfo"></p>
     <div class="sec">Gráficos</div><div class="seg" id="qSeg"><button data-q="alta">Alta</button><button data-q="media">Media</button><button data-q="baja">Baja</button></div>
     <p class="sub" id="qInfo"></p>
     </div><div>
@@ -594,6 +613,7 @@ img.flag{width:26px;height:19px;border-radius:3px;box-shadow:0 0 0 1px #182f4826
     <div class="rng" id="fsRow"><span>Pantalla</span><button class="mini" id="fsTog" style="justify-self:start"></button></div>
     </div></section>
     <section id="controls" hidden>
+    <div class="touchOnly"><div class="sec">Botones táctiles</div><div class="seg" id="tzSeg"><button data-tz="s">Pequeños</button><button data-tz="m">Normales</button><button data-tz="l">Grandes</button></div></div>
     <div class="sec keys">Teclado</div><div class="keys" id="keyList"></div><button class="mini keys" id="keyDef">Restablecer teclas</button>
     <div class="sec">Mando</div><p class="sub">Stick izquierdo o cruceta: girar · RT/R2: gas · LT/L2: freno · A o X: freno de mano · Y: volver a la pista · Start: pausa · B: atrás</p>
     </section>
@@ -627,7 +647,9 @@ const CFG={mode:'Sport',q:COARSE?'media':'alta',vm:1,ve:1,vs:1,keys:JSON.parse(J
 try{const c=JSON.parse(localStorage.getItem('easyrally.cfg')||'null');if(c){Object.assign(CFG,c,{keys:Object.assign(JSON.parse(JSON.stringify(KEYS_DEF)),c.keys||{})})}}catch(e){}
 if(!Object.hasOwn(handling,CFG.mode))CFG.mode='Sport';
 const saveCfg=()=>{try{localStorage.setItem('easyrally.cfg',JSON.stringify(CFG))}catch(e){}};
-let PQ={alta:1,media:.7,baja:.4}[CFG.q]||1; // densidad de partículas
+let PQ={alta:1,media:.7,baja:.4}[CFG.q]||1;
+// tamaño de los mandos táctiles: Normales es el tamaño base; Grandes ≈ el tamaño anterior
+const applyTZ=()=>document.documentElement.style.setProperty('--tz',{s:.85,m:1,l:1.25}[CFG.tz]||1);applyTZ(); // densidad de partículas
 // capa de plataforma: la web lo hace todo en local; una envoltura nativa (Steam, móvil) puede definir window.ERNative antes de cargar
 const nativePlugins=window.Capacitor?.isNativePlatform()?window.Capacitor.Plugins:null;
 const NAT=window.ERNative||{};
@@ -1889,7 +1911,7 @@ $('vTog').onclick=()=>{voiceOn=!voiceOn;try{localStorage.setItem('easyrally.voic
 function say(t){if(muted||!voiceOn||!window.speechSynthesis)return;try{const u=new SpeechSynthesisUtterance(t);u.lang='es-ES';u.rate=1.12;u.pitch=1;u.volume=VOICE;
  if(speechSynthesis.speaking||speechSynthesis.pending)speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
 const called=new Set(),brakeCalls=new Set();
-let brakingFor=null;
+let brakingFor=null,assistB=0;
 // Unidades de física: velocidad en m/s, aceleración en m/s². Solo el tiempo
 // de reacción del jugador se convierte de segundos reales a tiempo del juego.
 function brakeForce(road,grip){return road?15*Math.min(1.12,grip):13}
@@ -1942,12 +1964,12 @@ function physics(dt){
  const gs=inp.gpS;let steerIn=clamp(shaped+kSteer+Math.sign(gs)*Math.pow(Math.abs(gs),1.3),-1,1);
  if(state==='done'){const j=Math.min(N-1,S.idx+Math.round(14/SEG));steerIn=S.idx>=N-6?0:clamp(-wrapA(Math.atan2(PX[j]-S.x,PZ[j]-S.z)-S.th)*3,-1,1)}
  const racing=state==='race';
- const brkIn=Math.max(inp.d,inp.brk,inp.gpD),thrIn=racing?Math.max(inp.u,inp.gas,inp.gpU,autoGas&&COARSE&&!brkIn?1:0):state==='done'?.6:0;S.thrA=S.thrA||0;
+ const aB=racing?assistB:0,brkIn=Math.max(inp.d,inp.brk,inp.gpD,aB),thrIn=racing&&!aB?Math.max(inp.u,inp.gas,inp.gpU,autoGas&&COARSE&&!brkIn?1:0):state==='done'?.6:0;S.thrA=S.thrA||0;
  // gas progresivo: entra en ~0,35 s y se suelta rápido
  const prevGas=S.thrA;
  S.thrA=thrIn>S.thrA?Math.min(thrIn,S.thrA+rdt*2.9):Math.max(thrIn,S.thrA-rdt*9);
  // el freno entra progresivo (~0,2 s): un toque corto quita un poco de velocidad, mantenerlo frena fuerte
- const brkT=racing?Math.max(inp.d,inp.brk,inp.gpD):0;S.brkA=brkT>(S.brkA||0)?Math.min(brkT,(S.brkA||0)+rdt*5):Math.max(brkT,(S.brkA||0)-rdt*12);
+ const brkT=racing?Math.max(inp.d,inp.brk,inp.gpD,aB):0;S.brkA=brkT>(S.brkA||0)?Math.min(brkT,(S.brkA||0)+rdt*5):Math.max(brkT,(S.brkA||0)-rdt*12);
  const thr=S.thrA,brk=S.brkA,hb=Math.max(inp.hb,inp.hbT,inp.gpHB);
  // dirección: entra suave (más despacio cuanto más rápido vas, para corregir a toques), vuelve al centro rápido
  const stSlow=1+Math.max(0,Math.hypot(S.vx,S.vz)-14)*.045;
@@ -2367,7 +2389,10 @@ $('today').onclick=()=>{pickStage(NB);picker('tracks')};
 $('tabCars').onclick=()=>picker('cars',returnTo);$('tabTracks').onclick=()=>picker('tracks');
 $('backHome').onclick=home;$('pickBack').onclick=()=>returnTo==='series'?series(seriesType):home();
 $('editCar').onclick=()=>picker('cars','series');
-$('options').onclick=()=>openCfg('home');$('awards').onclick=()=>{drawAch();showCard('ach')};
+$('options').onclick=()=>openCfg('home');
+// Salir solo existe en la versión de escritorio (en web y móvil lo cierra el sistema)
+if(NAT.quit){$('quitGame').hidden=false;$('quitGame').onclick=()=>NAT.quit()}
+$('awards').onclick=()=>{drawAch();showCard('ach')};
 
 const CARDS=['home','boards','series','pick','res','pause','cfg','ach'];
 let cfgFrom='pick',paused=false,keyCap=null;
@@ -2420,12 +2445,17 @@ function drawCfg(){
  $('driveInfo').textContent=handling[CFG.mode]+(paused?' Cambia de modo desde el menú principal.':'');
  document.querySelectorAll('#qSeg button').forEach(b=>b.classList.toggle('on',b.dataset.q===CFG.q));$('qInfo').textContent=QINFO[CFG.q];
  $('vM').value=Math.round(CFG.vm*100);$('vE').value=Math.round(CFG.ve*100);$('vS').value=Math.round(CFG.vs*100);
+ document.querySelectorAll('#baSeg button').forEach(b=>{const on=(b.dataset.ba==='1')===!!CFG.ba;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on))});
+ $('baInfo').textContent=CFG.ba?'El coche frena solo antes de las curvas cerradas hasta la velocidad que canta el copiloto. Tú sigues girando y puedes frenar más.':'Frenas tú. El copiloto avisa con «Frena» cuando vas demasiado rápido para la próxima curva.';
+ document.querySelectorAll('#tzSeg button').forEach(b=>{const on=b.dataset.tz===(CFG.tz||'m');b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on))});
  $('fsRow').classList.toggle('hide',!PLAT.canFull());$('fsTog').textContent=PLAT.isFull()?'Completa · sí':'Completa · no';
  $('keyList').innerHTML=Object.keys(KLBL).map(a=>`<span>${KLBL[a]}</span><button class="mini" data-a="${a}">${keyCap===a?'Pulsa una tecla…':CFG.keys[a].map(keyName).join(' · ')}</button>`).join('')}
+$('baSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;CFG.ba=b.dataset.ba==='1';saveCfg();drawCfg()};
+$('tzSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;CFG.tz=b.dataset.tz;saveCfg();applyTZ();drawCfg()};
 $('qSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;CFG.q=b.dataset.q;saveCfg();applyQuality();drawCfg()};
 for(const [id,k] of [['vM','vm'],['vE','ve'],['vS','vs']])$(id).oninput=e=>{CFG[k]=+e.target.value/100;saveCfg();setVol()};
 $('fsTog').onclick=()=>{PLAT.setFull(!PLAT.isFull());setTimeout(drawCfg,250)};
-document.addEventListener('fullscreenchange',()=>{if(!$('cfg').classList.contains('hide'))drawCfg()});
+for(const ev of ['fullscreenchange','erfull'])(ev==='erfull'?window:document).addEventListener(ev,()=>{if(!$('cfg').classList.contains('hide'))drawCfg()});
 $('keyList').onclick=e=>{const b=e.target.closest('button');if(!b)return;keyCap=b.dataset.a;drawCfg();const nb=$('keyList').querySelector(`[data-a="${keyCap}"]`);if(nb)nb.focus()};
 $('keyDef').onclick=()=>{CFG.keys=JSON.parse(JSON.stringify(KEYS_DEF));buildKM();saveCfg();drawCfg()};
 // cambiar una tecla: la siguiente que pulses (Esc cancela, salvo que estés asignando la pausa)
@@ -2561,6 +2591,8 @@ function updHud(){$('tTime').textContent=fmt(raceT);$('tLeft').textContent=km(Ma
  const nx=advice?.note,nd=advice?.d,brakeNow=!!advice?.brake;
  copilot(advice,v);
  brakingFor=brakeNow?nx:null;
+ // ayuda a la frenada: la fuerza justa para llegar a la velocidad de la nota antes de la curva
+ if(CFG.ba&&brakeNow){const t=VTGT[nx.sev],need=(v*v-t*t)/(2*Math.max(nd,2));assistB=clamp(need/decel*1.15,.3,1)}else assistB=0;
  brakeRails.visible=false;if(brakeNow&&CFG.mode!=='Pro')markBraking(nd);
  const el=$('note');if(nx&&(state==='race'||state==='count')){el.classList.remove('off');$('noteTxt').textContent=nx.txt;$('noteDst').textContent=brakeNow?'Frena · '+Math.round(VTGT[nx.sev]*3.6)+' km/h':nd>Math.max(3,v*TS*.24)?(nd<15?Math.round(nd):Math.round(nd/10)*10)+' m':'¡ya!';el.classList.toggle('brake',!!brakeNow);const c=NCOL[brakeNow?1:nx.sev||4];if(el.dataset.sev!=c[0]){el.dataset.sev=c[0];el.style.background=c[0];el.style.boxShadow='0 4px 0 '+c[1];el.style.color=c[2]}
   $('noteArrow').setAttribute('d',nx.crest?HUMP:nx.sev===1?HAIR:ARROW);$('noteIco').style.transform=!nx.crest&&nx.dir>0?'scaleX(-1)':''}else{el.classList.add('off');el.classList.remove('brake')}}
