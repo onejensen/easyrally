@@ -1861,7 +1861,8 @@ function crowdFinish(){if(!ac||!mkCrowd())return;const now=ac.currentTime;if(cro
  const b=ac.createBufferSource();b.buffer=crowd.cb;b.connect(crowd.out);b.start(now);crowd.src=b;
  cheer(1,-.4,now+.1);cheer(1,.4,now+.3);cheer(.7,0,now+1.4)}
 function crowdReset(){if(ac)mkCrowd();if(crowd&&crowd.src){try{crowd.src.stop()}catch(e){}crowd.src=null}}
-function pop(){if(!ac)return;const now=ac.currentTime;for(let k=0;k<2+(rnd()*2|0);k++){const o=ac.createOscillator(),g=ac.createGain(),t0=now+k*.06+rnd()*.03;o.type='square';o.frequency.setValueAtTime(70+rnd()*40,t0);o.frequency.exponentialRampToValueAtTime(30,t0+.05);g.gain.setValueAtTime(.0001,now);g.gain.setValueAtTime(.32,t0);g.gain.exponentialRampToValueAtTime(.001,t0+.06);o.connect(g);g.connect(sfxBus);o.start(t0);o.stop(t0+.08)}}
+// petardazo del escape: solo en carrera (en meta el coche sigue solo cambiando de marcha y no debe oírse)
+function pop(){if(!ac||state!=='race')return;const now=ac.currentTime;for(let k=0;k<2+(rnd()*2|0);k++){const o=ac.createOscillator(),g=ac.createGain(),t0=now+k*.06+rnd()*.03;o.type='square';o.frequency.setValueAtTime(70+rnd()*40,t0);o.frequency.exponentialRampToValueAtTime(30,t0+.05);g.gain.setValueAtTime(.0001,now);g.gain.setValueAtTime(.32,t0);g.gain.exponentialRampToValueAtTime(.001,t0+.06);o.connect(g);g.connect(sfxBus);o.start(t0);o.stop(t0+.08)}}
 const GEARS=[0,38,68,98,128,160,999];
 function updAudio(thr){if(!ac)return;const C=CAR,gs=C.v/52,kmh=Math.abs(S.vf)*3.6/gs;let g=0;while(kmh>GEARS[g+1])g++;
  // vueltas de 0 (ralentí) a 1 (corte): en primera barre casi todo; en las demás dependen de cuánto gas llevas
