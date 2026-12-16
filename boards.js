@@ -31,7 +31,7 @@ function createBoards({site,base,stages,cars,current,open,back,race,settings}){
  option('carFilter','Todos los coches','');
  for(const c of cars)option('carFilter',c.name,c.id);
  function drawProfile(){
-  $('pilotSummary').textContent=profile?'Piloto: '+profile.alias+' · '+label.of(profile.country)+' · '+(profile.active?'Código '+profile.id:'Solo local')+' — Cambiar en Ajustes ›':'Elige tu apodo para competir ›';
+  $('pilotSummary').textContent=profile?'Piloto: '+profile.alias+' · '+label.of(profile.country)+' · '+(profile.active?(profile.id?'Código '+profile.id:'Pendiente de publicar'):'Solo local')+' — Cambiar en Ajustes ›':'Elige tu apodo para competir ›';
   $('pilotAlias').value=profile?.alias||'';$('pilotCountry').value=profile?.country||'';
   $('pauseOnline').hidden=!profile?.active;$('erasePilot').hidden=!profile;
   $('myCountry').hidden=!profile;$('myCountry').textContent=profile?label.of(profile.country):'';
@@ -97,11 +97,30 @@ function createBoards({site,base,stages,cars,current,open,back,race,settings}){
   $('savePilot').disabled=true;warning('Guardando…');
   try{
    localStorage.setItem(storage+'.check','1');localStorage.removeItem(storage+'.check');
-   const {id}=await api('profile',{key,alias,country});
-   persist({id,key,alias,country,friends,active:true});warning(dialog.open?'':'Guardado.');
-   if(dialog.open)continueRace();else refresh()
-  }catch(e){warning(e.message)}finally{$('savePilot').disabled=false}
+   // se guarda ya en el dispositivo: no se vuelve a preguntar aunque el servidor no conteste
+   persist({...profile,id:profile?.id||null,key,alias,country,friends,active:true,synced:false})
+  }catch{$('savePilot').disabled=false;return warning('Este navegador no permite guardar datos. Puedes jugar sin publicar.')}
+  const fromDialog=dialog.open;
+  if(fromDialog)continueRace();
+  const ok=await sync();
+  $('savePilot').disabled=false;
+  if(!fromDialog){warning(ok?'Guardado.':'Guardado en este dispositivo. Se publicará en las clasificaciones cuando haya conexión.');refresh()}
  };
+ // registra (o actualiza) el piloto en el servidor; se reintenta al arrancar, al correr y al volver la conexión
+ let syncing=null;
+ function sync(){
+  if(!profile?.active||profile.synced!==false)return Promise.resolve(!!profile?.active);
+  return syncing??=(async()=>{
+   const p=profile;
+   try{
+    const {id}=await api('profile',{key:p.key,alias:p.alias,country:p.country});
+    if(profile&&profile.key===p.key)persist({...profile,id,synced:profile.alias===p.alias&&profile.country===p.country?true:false});
+    return true
+   }catch{return false}
+   finally{syncing=null}
+  })()
+ }
+ sync();addEventListener('online',()=>sync());
  $('pauseOnline').onclick=()=>{persist({...profile,active:false});warning('Los nuevos tiempos se quedarán en este dispositivo.')};
  $('erasePilot').onclick=async()=>{
   if(!profile||!confirm('¿Eliminar tu perfil online, tus tiempos públicos y fantasmas? Tus récords locales se conservan.'))return;
@@ -115,8 +134,8 @@ function createBoards({site,base,stages,cars,current,open,back,race,settings}){
   $('friendsPanel').hidden=!active;
   $('boardTitle').textContent=active?'Clasificación de amigos':'Clasificaciones';
   $('friendCount').textContent='Mis amigos · '+(profile?.friends.length||0)+'/30';
-  $('friendShare').hidden=!profile;
-  if(profile){
+  $('friendShare').hidden=!profile?.id;
+  if(profile?.id){
    $('friendLink').value=profileURL();
    $('whatsappProfile').href='https://wa.me/?text='+encodeURIComponent('Añádeme en EasyRally y compara tus tiempos con los míos. '+profileURL())
   }
@@ -266,7 +285,7 @@ function createBoards({site,base,stages,cars,current,open,back,race,settings}){
   currentRun=null;
   if(!profile?.active)return;
   const opts={...current(),key:profile.key};
-  currentRun={opts,ready:api('start',opts).catch(()=>null)}
+  currentRun={opts,ready:sync().then(ok=>ok?api('start',opts):null).catch(()=>null)}
  }
  async function finish(ms,sp,trace){
   const run=currentRun;currentRun=null;
