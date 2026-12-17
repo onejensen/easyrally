@@ -21,3 +21,19 @@ test('cada fila de otro piloto ofrece denunciar y bloquear',()=>{
  for(const t of ['pilotMore','Denunciar apodo','Bloquear','Gracias. Lo revisaremos.','Activa tu perfil online para denunciar.',"api('report'",'Desbloquear'])assert.ok(src.includes(t),t);
  assert.ok(html.includes('id="blockedList"'));
 });
+test('una petición fallida se guarda un minuto: el panel no reintenta cada 7 s',async()=>{
+ let t=0,calls=0;const get=ctx.createBoards.memo(()=>{calls++;return Promise.reject(Error('x'))},300000,60000,()=>t);
+ await get('k').catch(()=>{});t=7000;await get('k').catch(()=>{});t=59000;await get('k').catch(()=>{});
+ assert.equal(calls,1);
+ t=61000;await get('k').catch(()=>{});assert.equal(calls,2);
+});
+test('una petición correcta se guarda 5 minutos y se puede vaciar',async()=>{
+ let t=0,calls=0;const get=ctx.createBoards.memo(()=>{calls++;return Promise.resolve(calls)},300000,60000,()=>t);
+ assert.equal(await get('k'),1);t=299000;assert.equal(await get('k'),1);
+ t=301000;assert.equal(await get('k'),2);
+ get.clear();assert.equal(await get('k'),3);
+});
+test('la clave de tops no depende del orden de los tramos',()=>{
+ assert.equal(ctx.createBoards.topsKey(['fin','ken','d20261217'],'Sport'),ctx.createBoards.topsKey(['ken','d20261217','fin'],'Sport'));
+ assert.notEqual(ctx.createBoards.topsKey(['fin'],'Sport'),ctx.createBoards.topsKey(['fin'],'Pro'));
+});

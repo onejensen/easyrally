@@ -165,6 +165,11 @@ const blocks={
   await call('profile',{key:kt,alias:'Limpio1',country:'IT'},true,'den-t');
   assert.equal(await aliasOf(),'Limpio1');
   assert.equal(await reports(),0);
+  // volver al apodo ocultado, o a una variante suya, no lo destapa
+  await call('profile',{key:kt,alias:'Objetivo_1',country:'IT'},true,'den-t');
+  assert.equal(await aliasOf(),'Piloto','vuelta al apodo ocultado');
+  await call('profile',{key:kt,alias:'Limpio1',country:'IT'},true,'den-t');
+  assert.equal(await aliasOf(),'Limpio1');
   // veto
   await admin('ban',{id:T});
   assert.equal(await aliasOf(),'Piloto','vetado');
@@ -177,6 +182,43 @@ const blocks={
   await admin('delete',{id:T});
   assert.equal(await aliasOf(),undefined,'delete');
   assert.ok(!(await admin('list')).pilots.some(p=>p.id===T));
+ },
+ async caducado(){
+  // un reto diario de ayer o un tramo desconocido no tumban el panel entero
+  const r=await call('tops',{mode:'Sport',stages:['fin','d19990101','zzz']});
+  assert.ok(r.tops.fin,'fin');assert.equal(r.tops.d19990101,undefined);assert.equal(r.tops.zzz,undefined);
+  await call('tops',{mode:'Sport',stages:[5]},false);
+  await call('tops',{mode:'Rally',stages:['fin']},false);
+ },
+ async lecturas(){
+  // las lecturas de la limpieza y del arranque no crecen con el tamaño de la base
+  const now=Date.now(),ids=Array.from({length:300},(_,i)=>i.toString(16).padStart(12,'0').toUpperCase());
+  const row=(id,month,ms)=>({id,stage:'fin',car:'trueno',mode:'Sport',month,ms});
+  await seed({wipe:true,pilots:ids.map((id,i)=>({id,alias:'Lector'+i,country:'ES',seen:now})),
+   scores:ids.flatMap(id=>[row(id,thisMonth(),70000),row(id,prevMonth(),71000),row(id,monthsAgo(2),72000)])});
+  assert.equal((await admin('cleanup',{now})).collapsed,300,'la primera limpieza del mes compacta');
+  await stats();
+  assert.deepEqual(await admin('cleanup',{now}),{starts:0,pilots:0,daily:0,collapsed:0});
+  const clean=(await stats()).rowsRead;
+  assert.ok(clean<30,'limpieza sin nada que borrar leyó '+clean);
+  await admin('migrate');
+  const boot=(await stats()).rowsRead;
+  assert.ok(boot<30,'migración ya aplicada leyó '+boot);
+ },
+ async cota(){
+  // con un tope pequeño, las listas viejas salen de memoria y las respuestas no cambian
+  const D=dataset();await seed({wipe:true,pilots:D.pilots,scores:D.scores});
+  await admin('memcap',{entries:30});
+  let n=0,most=0;
+  for(const stage of ['fin','fin2'])for(const mode of ['Sport','Pro'])for(const car of ['','trueno']){
+   const body={stage,mode,car,country:'',friends:null,key:D.keys[0]},c='c'+(n++);
+   assert.deepEqual(await call('board',body,true,c),await call('board',{...body,legacy:true},true,c),JSON.stringify(body));
+   most=Math.max(most,(await stats()).entries)
+  }
+  await call('tops',{mode:'Pro',stages:['fin','fin2']},true,'c-t');
+  most=Math.max(most,(await stats()).entries);
+  assert.ok(most<=30,'entradas en memoria: '+most);
+  await admin('memcap',{entries:200000});
  },
  async filtro(){
   const r=await call('profile',{key:key(),alias:'Cabron_9',country:'ES'},false);

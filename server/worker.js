@@ -1,6 +1,6 @@
 import {DurableObject} from 'cloudflare:workers';
 import '../routes.js';
-import {offensive,HIDDEN_ALIAS} from './moderation.mjs';
+import {offensive,normalize,HIDDEN_ALIAS} from './moderation.mjs';
 const {day,stages,daily,genPath}=globalThis.RallyRoutes;
 const cars={chispa:45,trueno:52,clasico:56,furia:61,halcon:58,pulga:46,lince:56,bisonte:57,ciclon:57,cometa:54,relampago:58,granizo:55};
 const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'Content-Type','Access-Control-Allow-Methods':'POST, OPTIONS','Cache-Control':'no-store'};
@@ -66,6 +66,8 @@ export class RallyBoard extends DurableObject {
    CREATE INDEX IF NOT EXISTS expiry ON starts(ts);
    CREATE INDEX IF NOT EXISTS times ON scores(mode,stage,ms);`);
   this.stats={rowsRead:0,rowsWritten:0};
+  // tope de entradas (piloto, coche) en las listas de tramo: unos 50 MB de los 128 del objeto
+  this.maxEntries=Number(env?.MEM_ENTRIES)||200000;
   this.migrate(Date.now());
   this.reset();
   this.seenDay=0;this.seenIds=new Set();
@@ -85,8 +87,13 @@ export class RallyBoard extends DurableObject {
   this.seenIds.add(id);
   this.q('UPDATE pilots SET seen=? WHERE id=?',now,id)
  }
+ // Apodo ocultado: se recuerda normalizado para que volver a él (o a una variante) no lo destape
+ hideName(id){
+  const p=this.q('SELECT alias FROM pilots WHERE id=?',id)[0];
+  if(p)this.q('INSERT OR IGNORE INTO hidden_names VALUES(?,?)',id,normalize(p.alias))
+ }
  erase(id){
-  for(const t of ['pilots','starts','scores'])this.q('DELETE FROM '+t+' WHERE id=?',id);
+  for(const t of ['pilots','starts','scores','hidden_names'])this.q('DELETE FROM '+t+' WHERE id=?',id);
   this.q('DELETE FROM reports WHERE target=? OR reporter=?',id,id)
  }
  cleanup(now){
@@ -98,19 +105,29 @@ export class RallyBoard extends DurableObject {
    this.q('DELETE FROM scores WHERE id IN '+gone,idle);
    this.q('DELETE FROM starts WHERE id IN '+gone,idle);
    this.q('DELETE FROM reports WHERE target IN '+gone+' OR reporter IN '+gone,idle,idle);
+   this.q('DELETE FROM hidden_names WHERE id IN '+gone,idle);
    out.pilots=count('DELETE FROM pilots WHERE seen<?',idle);
-   out.daily=count("DELETE FROM scores WHERE stage GLOB 'd[0-9]*' AND stage<?",'d'+day(new Date(now-2*86400000)));
-   // Meses pasados: por coche, tramo y modo queda el mejor tiempo (en empate, el del mes más antiguo)
-   out.collapsed=count(`DELETE FROM scores WHERE month<?1 AND EXISTS(SELECT 1 FROM scores o
-    WHERE o.id=scores.id AND o.stage=scores.stage AND o.car=scores.car AND o.mode=scores.mode AND o.month<?1
-    AND (o.ms<scores.ms OR (o.ms=scores.ms AND o.month<scores.month)))`,new Date(now).toISOString().slice(0,7))
+   // retos diarios: el rango sobre (mode, stage) usa el índice times en vez de recorrer la tabla
+   out.daily=count("DELETE FROM scores WHERE mode IN ('Arcade','Sport','Pro') AND stage>='d0' AND stage<? AND stage GLOB 'd[0-9]*'",'d'+day(new Date(now-2*86400000)));
+   // Meses pasados: por coche, tramo y modo queda el mejor tiempo (en empate, el del mes más antiguo).
+   // Solo aparecen duplicados al cambiar de mes, así que se compacta una vez por mes.
+   const month=new Date(now).toISOString().slice(0,7);
+   out.collapsed=0;
+   if(this.q("SELECT v FROM meta WHERE k='collapsed'")[0]?.v!==month){
+    out.collapsed=count(`DELETE FROM scores WHERE month<?1 AND EXISTS(SELECT 1 FROM scores o
+     WHERE o.id=scores.id AND o.stage=scores.stage AND o.car=scores.car AND o.mode=scores.mode AND o.month<?1
+     AND (o.ms<scores.ms OR (o.ms=scores.ms AND o.month<scores.month)))`,month);
+    this.q("INSERT OR REPLACE INTO meta VALUES('collapsed',?)",month)
+   }
   });
   this.reset();
   return out
  }
  // ---------- memoria ----------
  // Clasificaciones servidas desde memoria: la base solo se lee al cargar una lista.
- reset(){this.pilots=null;this.lists=new Map();this.league=new Map();this.leagueCache=new Map()}
+ reset(){this.pilots=null;this.lists=new Map();this.listSize=new Map();this.listEntries=0;this.league=new Map();this.leagueCache=new Map()}
+ sizeList(k,d){this.listSize.set(k,(this.listSize.get(k)||0)+d);this.listEntries+=d}
+ dropList(k){this.listEntries-=this.listSize.get(k)||0;this.listSize.delete(k);this.lists.delete(k)}
  pilotMap(){
   if(!this.pilots){
    this.pilots=new Map();
@@ -123,11 +140,13 @@ export class RallyBoard extends DurableObject {
   const k=mode+'|'+stage;let l=this.lists.get(k);
   if(l){this.lists.delete(k);this.lists.set(k,l);return l}
   l=new Map();
-  for(const r of this.q('SELECT id,car,min(ms) ms FROM scores WHERE mode=? AND stage=? GROUP BY id,car',mode,stage)){
+  const rows=this.q('SELECT id,car,min(ms) ms FROM scores WHERE mode=? AND stage=? GROUP BY id,car',mode,stage);
+  for(const r of rows){
    if(!l.has(r.id))l.set(r.id,new Map());l.get(r.id).set(r.car,r.ms)
   }
-  this.lists.set(k,l);
-  if(this.lists.size>200)this.lists.delete(this.lists.keys().next().value);
+  this.lists.set(k,l);this.sizeList(k,rows.length);
+  // se descargan las listas usadas hace más tiempo; la recién cargada se queda
+  while(this.listEntries>this.maxEntries&&this.lists.size>1)this.dropList(this.lists.keys().next().value);
   return l
  }
  // Liga del mes: Map id → Map tramo → Map coche → ms, solo tramos de 3 letras
@@ -145,8 +164,8 @@ export class RallyBoard extends DurableObject {
  // Una carrera validada entra en las listas que ya estén cargadas
  noteRun(id,stage,car,mode,month,ms){
   const better=(m,c)=>{const o=m.get(c);if(o==null||ms<o)m.set(c,ms)};
-  const l=this.lists.get(mode+'|'+stage);
-  if(l){if(!l.has(id))l.set(id,new Map());better(l.get(id),car)}
+  const k=mode+'|'+stage,l=this.lists.get(k);
+  if(l){if(!l.has(id))l.set(id,new Map());const cars=l.get(id);if(!cars.has(car))this.sizeList(k,1);better(cars,car)}
   const g=this.league.get(mode);
   if(g&&g.month===month&&stage.length===3){
    if(!g.data.has(id))g.data.set(id,new Map());const st=g.data.get(id);
@@ -157,7 +176,7 @@ export class RallyBoard extends DurableObject {
  refreshPilot(id){this.notePilot(id,this.q('SELECT alias,country,hidden,banned FROM pilots WHERE id=?',id)[0]||null)}
  notePilot(id,p){
   if(this.pilots){if(p)this.pilots.set(id,p);else this.pilots.delete(id)}
-  if(!p){for(const l of this.lists.values())l.delete(id);for(const g of this.league.values())g.data.delete(id)}
+  if(!p){for(const [k,l] of this.lists){const cars=l.get(id);if(cars){this.sizeList(k,-cars.size);l.delete(id)}}for(const g of this.league.values())g.data.delete(id)}
   this.leagueCache.clear()
  }
  // Mejor tiempo de una entrada de coches (con filtro de coche o el mejor, desempate por nombre del coche)
@@ -225,20 +244,27 @@ export class RallyBoard extends DurableObject {
  }
  // Las bases que ya existen y las nuevas pasan por los mismos pasos. Nunca se borran datos.
  migrate(now){
+  const run=(q,...args)=>this.q(q,...args);
   this.ctx.storage.transactionSync(()=>{
-   const cols=this.sql.exec('PRAGMA table_info(pilots)').toArray().map(c=>c.name);
+   const cols=run('PRAGMA table_info(pilots)').map(c=>c.name);
    for(const [c,t] of [['seen','INTEGER'],['created','INTEGER'],['hidden','INTEGER DEFAULT 0'],['banned','INTEGER DEFAULT 0']])
-    if(!cols.includes(c))this.sql.exec(`ALTER TABLE pilots ADD COLUMN ${c} ${t}`);
-   this.sql.exec('UPDATE pilots SET seen=? WHERE seen IS NULL',now);
-   this.sql.exec('UPDATE pilots SET created=? WHERE created IS NULL',now);
+    if(!cols.includes(c))run(`ALTER TABLE pilots ADD COLUMN ${c} ${t}`);
    this.sql.exec(`CREATE TABLE IF NOT EXISTS reports(target TEXT,reporter TEXT,ts INTEGER,PRIMARY KEY(target,reporter));
-    CREATE INDEX IF NOT EXISTS months ON scores(month);
-    CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY,v)`);
-   const v=this.sql.exec("SELECT v FROM meta WHERE k='schema'").toArray()[0]?.v||1;
+    CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY,v);
+    CREATE TABLE IF NOT EXISTS hidden_names(id TEXT,name TEXT,PRIMARY KEY(id,name))`);
+   const v=run("SELECT v FROM meta WHERE k='schema'")[0]?.v||1;
+   // lo que recorre tablas enteras solo corre una vez, al subir de versión
    if(v<2){
-    for(const p of this.sql.exec('SELECT id,alias FROM pilots').toArray())
-     if(offensive(p.alias))this.sql.exec('UPDATE pilots SET hidden=1 WHERE id=?',p.id);
-    this.sql.exec("INSERT OR REPLACE INTO meta VALUES('schema',2)")
+    run('UPDATE pilots SET seen=? WHERE seen IS NULL',now);
+    run('UPDATE pilots SET created=? WHERE created IS NULL',now);
+    for(const p of run('SELECT id,alias FROM pilots'))
+     if(offensive(p.alias))run('UPDATE pilots SET hidden=1 WHERE id=?',p.id)
+   }
+   if(v<3){
+    this.sql.exec(`DROP INDEX IF EXISTS months;
+     CREATE INDEX IF NOT EXISTS month_mode ON scores(month,mode);
+     CREATE INDEX IF NOT EXISTS idle ON pilots(seen)`);
+    run("INSERT OR REPLACE INTO meta VALUES('schema',3)")
    }
   })
  }
@@ -251,7 +277,7 @@ export class RallyBoard extends DurableObject {
   const dev=env.DEV_TOOLS==='1';
   if(dev&&b.action==='seed'){
    this.ctx.storage.transactionSync(()=>{
-    if(b.wipe)for(const t of ['pilots','starts','scores','reports'])this.q('DELETE FROM '+t);
+    if(b.wipe){for(const t of ['pilots','starts','scores','reports','hidden_names'])this.q('DELETE FROM '+t);this.q("DELETE FROM meta WHERE k='collapsed'")}
     for(const p of b.pilots||[])this.q(`INSERT OR REPLACE INTO pilots(id,alias,country,seen,created,hidden,banned) VALUES(?,?,?,?,?,?,?)`,
      p.id,p.alias,p.country,p.seen??Date.now(),p.created??Date.now(),p.hidden?1:0,p.banned?1:0);
     for(const r of b.scores||[])this.q('INSERT OR REPLACE INTO scores VALUES(?,?,?,?,?,?,?)',r.id,r.stage,r.car,r.mode,r.month,r.ms,JSON.stringify(r.trace||[]))
@@ -266,15 +292,17 @@ export class RallyBoard extends DurableObject {
   if(['hide','show','ban','delete'].includes(b.action)){
    if(!code(b.id)||!this.q('SELECT 1 FROM pilots WHERE id=?',b.id).length)return bad('Ese piloto no existe.');
    this.ctx.storage.transactionSync(()=>{
-    if(b.action==='hide')this.q('UPDATE pilots SET hidden=1 WHERE id=?',b.id);
+    if(b.action==='hide'){this.q('UPDATE pilots SET hidden=1 WHERE id=?',b.id);this.hideName(b.id)}
     if(b.action==='ban')this.q('UPDATE pilots SET banned=1 WHERE id=?',b.id);
-    if(b.action==='show'){this.q('UPDATE pilots SET hidden=0,banned=0 WHERE id=?',b.id);this.q('DELETE FROM reports WHERE target=?',b.id)}
+    if(b.action==='show'){this.q('UPDATE pilots SET hidden=0,banned=0 WHERE id=?',b.id);for(const t of ['reports WHERE target','hidden_names WHERE id'])this.q('DELETE FROM '+t+'=?',b.id)}
     if(b.action==='delete')this.erase(b.id)
    });
    this.refreshPilot(b.id);
    return reply({ok:true})
   }
-  if(dev&&b.action==='stats'){const s={...this.stats};this.stats.rowsRead=this.stats.rowsWritten=0;return reply(s)}
+  if(dev&&b.action==='stats'){const s={...this.stats,entries:this.listEntries};this.stats.rowsRead=this.stats.rowsWritten=0;return reply(s)}
+  if(dev&&b.action==='memcap'&&Number.isInteger(b.entries)&&b.entries>0){this.maxEntries=b.entries;return reply({ok:true})}
+  if(dev&&b.action==='migrate'){this.migrate(Date.now());return reply({ok:true})}
   if(dev&&b.action==='cleanup'&&Number.isFinite(b.now))return reply(this.cleanup(b.now));
   return bad()
  }
@@ -309,7 +337,10 @@ export class RallyBoard extends DurableObject {
    if(offensive(b.alias))return bad('Ese apodo no está permitido. Elige otro.');
    const cur=query('SELECT alias,banned FROM pilots WHERE id=?',id)[0];
    if(cur?.banned)return bad('No puedes cambiar el apodo.');
-   if(cur&&cur.alias!==b.alias){query('DELETE FROM reports WHERE target=?',id);query('UPDATE pilots SET hidden=0 WHERE id=?',id)}
+   if(cur&&cur.alias!==b.alias){
+    if(query('SELECT 1 FROM hidden_names WHERE id=? AND name=?',id,normalize(b.alias)).length)query('UPDATE pilots SET hidden=1 WHERE id=?',id);
+    else{query('DELETE FROM reports WHERE target=?',id);query('UPDATE pilots SET hidden=0 WHERE id=?',id)}
+   }
    query(`INSERT INTO pilots(id,alias,country,seen,created) VALUES(?,?,?,?,?)
     ON CONFLICT(id) DO UPDATE SET alias=excluded.alias,country=excluded.country,seen=excluded.seen`,id,b.alias,b.country,now.getTime(),now.getTime());
    const p=query('SELECT alias,country,hidden,banned FROM pilots WHERE id=?',id)[0];
@@ -318,10 +349,13 @@ export class RallyBoard extends DurableObject {
   }
   if(op==='tops'){
    const list=b.stages;
-   if(!['Arcade','Sport','Pro'].includes(mode)||!Array.isArray(list)||!list.length||list.length>60||
-      !list.every(s=>s===today.id||stages.some(x=>x.id===s)))return bad('Tramo o modo no válido. Si ha cambiado el día, reinicia el juego.');
+   if(!['Arcade','Sport','Pro'].includes(mode)||!Array.isArray(list)||!list.length||list.length>60||!list.every(s=>typeof s==='string'))return bad();
+   // un reto diario de ayer (juego abierto al pasar la medianoche UTC) se omite sin tumbar el resto
    const tops={};
-   for(const s of list){const r=this.boardMem({id,stage:s,mode,car:'',country:'',month,friends:null});tops[s]={rows:r.rows.slice(0,8),mine:r.mine}}
+   for(const s of new Set(list)){
+    if(s!==today.id&&!stages.some(x=>x.id===s))continue;
+    const r=this.boardMem({id,stage:s,mode,car:'',country:'',month,friends:null});tops[s]={rows:r.rows.slice(0,8),mine:r.mine}
+   }
    return reply({tops,month})
   }
   if(op==='report'){
@@ -332,7 +366,7 @@ export class RallyBoard extends DurableObject {
    if(me.created<now.getTime()-86400000&&query('SELECT 1 FROM scores WHERE id=? LIMIT 1',id).length){
     query('INSERT OR IGNORE INTO reports VALUES(?,?,?)',b.target,id,now.getTime());
     if(query('SELECT count(*) n FROM reports WHERE target=?',b.target)[0].n>=3){
-     query('UPDATE pilots SET hidden=1 WHERE id=?',b.target);this.refreshPilot(b.target)
+     query('UPDATE pilots SET hidden=1 WHERE id=?',b.target);this.hideName(b.target);this.refreshPilot(b.target)
     }
    }
    return reply({ok:true})

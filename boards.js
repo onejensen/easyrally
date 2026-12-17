@@ -320,15 +320,11 @@ function createBoards({site,base,stages,cars,current,open,back,race,settings}){
  addEventListener('online',()=>{if(live())refresh()});
  document.addEventListener('visibilitychange',()=>{if(live())refresh()});
  // panel del inicio: los 8 primeros de todos sus tramos en una sola petición, guardada 5 minutos
- const topsCache=new Map();
+ // (un fallo, 1 minuto). Los tramos van ordenados: cambiar de tramo elegido no cambia la clave.
+ const topsGet=createBoards.memo((ids,mode)=>api('tops',{stages:ids,mode,key:profile?.key}).then(r=>r.tops),300000,60000);
  function tops(stageIds,mode){
-  const k=mode+'|'+stageIds.join(','),hit=topsCache.get(k);
-  if(hit&&Date.now()-hit.at<300000)return hit.value;
-  if(topsCache.size>5)topsCache.clear();
-  const value=api('tops',{stages:stageIds,mode,key:profile?.key}).then(r=>r.tops);
-  topsCache.set(k,{at:Date.now(),value});
-  value.catch(()=>topsCache.delete(k));
-  return value
+  const ids=[...new Set(stageIds)].sort();
+  return topsGet(createBoards.topsKey(ids,mode),ids,mode)
  }
  function show(origin,friends=false,stage){
   friendStatus('');$('friendCode').value='';$('friendLink').hidden=true;
@@ -355,7 +351,7 @@ function createBoards({site,base,stages,cars,current,open,back,race,settings}){
   try{
    const ready=await run.ready;if(!ready)throw Error(syncError?syncError+' Cámbialo en Ajustes › Piloto.':'Sin conexión en la salida. Tiempo solo local.');
    const {world,national,vehicle}=await api('finish',{...run.opts,ticket:ready.ticket,ms,sp,trace});
-   topsCache.clear();
+   topsGet.clear();
    note.textContent=run.opts.mode+' · '+(world.ms<ms?'Tu récord · ':'')+'Mundial #'+world.pos+' · '+profile.country+' #'+national.pos+' · Coche #'+vehicle.pos+
     (world.prev&&world.ms>world.prev?' · A '+((world.ms-world.prev)/1000).toFixed(3)+' s del anterior':'')
   }catch(e){note.textContent=e.message}
@@ -364,3 +360,18 @@ function createBoards({site,base,stages,cars,current,open,back,race,settings}){
 }
 // Quita las filas de pilotos bloqueados; las posiciones siguen siendo las reales
 createBoards.hide=(rows,blocked)=>rows.filter(r=>!blocked.includes(r.id));
+// Guarda cada promesa okMs si sale bien y failMs si falla, para no repetir una petición rota en cada giro del panel
+createBoards.memo=(load,okMs,failMs,now=()=>Date.now())=>{
+ const cache=new Map();
+ const get=(key,...args)=>{
+  const hit=cache.get(key),t=now();
+  if(hit&&t-hit.at<(hit.failed?failMs:okMs))return hit.value;
+  if(cache.size>5)cache.clear();
+  const entry={at:t,failed:false,value:load(...args)};
+  entry.value.catch(()=>{entry.failed=true;entry.at=now()});
+  cache.set(key,entry);return entry.value
+ };
+ get.clear=()=>cache.clear();
+ return get
+};
+createBoards.topsKey=(ids,mode)=>mode+'|'+[...ids].sort().join(',');
