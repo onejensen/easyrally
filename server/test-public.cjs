@@ -132,6 +132,52 @@ const blocks={
   assert.equal(r.error,'Demasiadas peticiones. Espera un momento.');
   await call('board',{stage:'fin',mode:'Sport',car:'',country:'',friends:null},true,'rl2');
  },
+ async denuncias(){
+  const now=Date.now(),ks=Array.from({length:6},key),[kt,kn,k1,k2,k3,ko]=ks,[T,N,R1,R2,R3]=ks.map(idOf);
+  const view={stage:'fin',mode:'Sport',car:'',country:'',friends:null};
+  const row=(id,ms)=>({id,stage:'fin',car:'trueno',mode:'Sport',month:thisMonth(),ms});
+  const veteran=(id,i)=>({id,alias:'Testigo'+i,country:'ES',created:now-2*DAY});
+  await seed({pilots:[{id:T,alias:'Objetivo1',country:'IT',created:now-30*DAY},veteran(R1,1),veteran(R2,2),veteran(R3,3)],
+   scores:[row(T,61000),row(R1,62000),row(R2,63000),row(R3,64000)]});
+  const aliasOf=async()=>(await call('board',view,true,'den-v')).rows.find(r=>r.id===T)?.alias;
+  const reports=async()=>(await admin('list')).pilots.find(p=>p.id===T)?.reports||0;
+  const report=(k,target,ok=true)=>call('report',{key:k,target},ok,'den-'+k.slice(0,6));
+  // errores
+  assert.equal((await report(ko,T,false)).error,'Activa tu perfil online para denunciar.');
+  await report(k1,R1,false);
+  await report(k1,'ABCDEF123456',false);
+  // un perfil recién creado y sin carreras no cuenta
+  await call('profile',{key:kn,alias:'Nuevo1',country:'ES'},true,'den-n');
+  assert.deepEqual(await report(kn,T),{ok:true});
+  assert.equal(await reports(),0,'denuncia de un perfil nuevo');
+  // la misma persona cuenta una vez
+  await report(k1,T);await report(k1,T);
+  assert.equal(await reports(),1,'una por denunciante');
+  assert.equal(await aliasOf(),'Objetivo1');
+  // con tres denunciantes se oculta en todas las salidas
+  await report(k2,T);await report(k3,T);
+  assert.equal(await aliasOf(),'Piloto','board');
+  assert.equal((await call('tops',{mode:'Sport',stages:['fin']},true,'den-v')).tops.fin.rows.find(r=>r.id===T).alias,'Piloto','tops');
+  assert.equal((await call('friends',{ids:[T]},true,'den-v')).pilots[0].alias,'Piloto','friends');
+  const listed=(await admin('list')).pilots.find(p=>p.id===T);
+  assert.deepEqual([listed.alias,listed.reports,listed.hidden,listed.banned],['Objetivo1',3,1,0]);
+  // un apodo nuevo y limpio borra las denuncias
+  await call('profile',{key:kt,alias:'Limpio1',country:'IT'},true,'den-t');
+  assert.equal(await aliasOf(),'Limpio1');
+  assert.equal(await reports(),0);
+  // veto
+  await admin('ban',{id:T});
+  assert.equal(await aliasOf(),'Piloto','vetado');
+  assert.equal((await call('profile',{key:kt,alias:'Otro1',country:'IT'},false,'den-t')).error,'No puedes cambiar el apodo.');
+  await admin('show',{id:T});
+  assert.equal(await aliasOf(),'Limpio1','show lo devuelve');
+  await call('profile',{key:kt,alias:'Limpio2',country:'IT'},true,'den-t');
+  await admin('hide',{id:T});
+  assert.equal(await aliasOf(),'Piloto','hide');
+  await admin('delete',{id:T});
+  assert.equal(await aliasOf(),undefined,'delete');
+  assert.ok(!(await admin('list')).pilots.some(p=>p.id===T));
+ },
  async filtro(){
   const r=await call('profile',{key:key(),alias:'Cabron_9',country:'ES'},false);
   assert.equal(r.error,'Ese apodo no está permitido. Elige otro.');

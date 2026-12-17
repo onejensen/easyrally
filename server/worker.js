@@ -85,6 +85,10 @@ export class RallyBoard extends DurableObject {
   this.seenIds.add(id);
   this.q('UPDATE pilots SET seen=? WHERE id=?',now,id)
  }
+ erase(id){
+  for(const t of ['pilots','starts','scores'])this.q('DELETE FROM '+t+' WHERE id=?',id);
+  this.q('DELETE FROM reports WHERE target=? OR reporter=?',id,id)
+ }
  cleanup(now){
   const count=(s,...args)=>this.q(s+' RETURNING 1',...args).length;
   const out={};
@@ -150,6 +154,7 @@ export class RallyBoard extends DurableObject {
   }
   this.leagueCache.clear()
  }
+ refreshPilot(id){this.notePilot(id,this.q('SELECT alias,country,hidden,banned FROM pilots WHERE id=?',id)[0]||null)}
  notePilot(id,p){
   if(this.pilots){if(p)this.pilots.set(id,p);else this.pilots.delete(id)}
   if(!p){for(const l of this.lists.values())l.delete(id);for(const g of this.league.values())g.data.delete(id)}
@@ -254,6 +259,21 @@ export class RallyBoard extends DurableObject {
    this.reset();
    return reply({ok:true})
   }
+  if(b.action==='list'){
+   return reply({pilots:this.q(`SELECT id,alias,country,hidden,banned,(SELECT count(*) FROM reports WHERE target=id) reports
+    FROM pilots WHERE hidden=1 OR banned=1 OR id IN (SELECT target FROM reports) ORDER BY reports DESC,id`)})
+  }
+  if(['hide','show','ban','delete'].includes(b.action)){
+   if(!code(b.id)||!this.q('SELECT 1 FROM pilots WHERE id=?',b.id).length)return bad('Ese piloto no existe.');
+   this.ctx.storage.transactionSync(()=>{
+    if(b.action==='hide')this.q('UPDATE pilots SET hidden=1 WHERE id=?',b.id);
+    if(b.action==='ban')this.q('UPDATE pilots SET banned=1 WHERE id=?',b.id);
+    if(b.action==='show'){this.q('UPDATE pilots SET hidden=0,banned=0 WHERE id=?',b.id);this.q('DELETE FROM reports WHERE target=?',b.id)}
+    if(b.action==='delete')this.erase(b.id)
+   });
+   this.refreshPilot(b.id);
+   return reply({ok:true})
+  }
   if(dev&&b.action==='stats'){const s={...this.stats};this.stats.rowsRead=this.stats.rowsWritten=0;return reply(s)}
   if(dev&&b.action==='cleanup'&&Number.isFinite(b.now))return reply(this.cleanup(b.now));
   return bad()
@@ -280,13 +300,16 @@ export class RallyBoard extends DurableObject {
     .map(p=>({id:p.id,alias:this.alias(p),country:p.country}))})
   }
   if(op==='remove'&&id){
-   this.ctx.storage.transactionSync(()=>{for(const t of ['pilots','starts','scores'])query('DELETE FROM '+t+' WHERE id=?',id)});
+   this.ctx.storage.transactionSync(()=>this.erase(id));
    this.notePilot(id,null);
    return reply({ok:true})
   }
   if(op==='profile'&&id){
    if(!country(b.country)||typeof b.alias!=='string'||!/^([\p{L}\p{N}_-]){3,18}$/u.test(b.alias))return bad('Usa de 3 a 18 letras, números, guiones o guiones bajos.');
    if(offensive(b.alias))return bad('Ese apodo no está permitido. Elige otro.');
+   const cur=query('SELECT alias,banned FROM pilots WHERE id=?',id)[0];
+   if(cur?.banned)return bad('No puedes cambiar el apodo.');
+   if(cur&&cur.alias!==b.alias){query('DELETE FROM reports WHERE target=?',id);query('UPDATE pilots SET hidden=0 WHERE id=?',id)}
    query(`INSERT INTO pilots(id,alias,country,seen,created) VALUES(?,?,?,?,?)
     ON CONFLICT(id) DO UPDATE SET alias=excluded.alias,country=excluded.country,seen=excluded.seen`,id,b.alias,b.country,now.getTime(),now.getTime());
    const p=query('SELECT alias,country,hidden,banned FROM pilots WHERE id=?',id)[0];
@@ -300,6 +323,19 @@ export class RallyBoard extends DurableObject {
    const tops={};
    for(const s of list){const r=this.boardMem({id,stage:s,mode,car:'',country:'',month,friends:null});tops[s]={rows:r.rows.slice(0,8),mine:r.mine}}
    return reply({tops,month})
+  }
+  if(op==='report'){
+   const me=id&&query('SELECT created FROM pilots WHERE id=?',id)[0];
+   if(!me)return bad('Activa tu perfil online para denunciar.');
+   if(!code(b.target)||b.target===id||!query('SELECT 1 FROM pilots WHERE id=?',b.target).length)return bad();
+   // Solo cuentan perfiles con al menos un día y una carrera: frena las cuentas de usar y tirar
+   if(me.created<now.getTime()-86400000&&query('SELECT 1 FROM scores WHERE id=? LIMIT 1',id).length){
+    query('INSERT OR IGNORE INTO reports VALUES(?,?,?)',b.target,id,now.getTime());
+    if(query('SELECT count(*) n FROM reports WHERE target=?',b.target)[0].n>=3){
+     query('UPDATE pilots SET hidden=1 WHERE id=?',b.target);this.refreshPilot(b.target)
+    }
+   }
+   return reply({ok:true})
   }
   if(!['Arcade','Sport','Pro'].includes(mode)||(!st&&!(op==='board'&&stage==='league'))||
      !(typeof car==='string'&&(Object.hasOwn(cars,car)||(!car&&op==='board'))))return bad('Tramo o modo no válido. Si ha cambiado el día, reinicia el juego.');
