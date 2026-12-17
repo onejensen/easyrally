@@ -800,11 +800,11 @@ const CARS=[
  {id:'furia',name:'Furia',cls:'Años 80 · 4x4 sin límites',style:'wedge',sc:[1.03,1,1.02],wr:.43,num:'1',v:58,acc:25,grip:25.5,turn:.96,hb:1.9,drive:'awd',snd:[44,140,.5],st:[5,5,3,4],wing:'huge',lights:4},
  {id:'halcon',name:'Halcón',cls:'Años 90 · 4x4 turbo',style:'coupe',sc:[1.02,1,1.04],wr:.42,num:'7',v:53,acc:23,grip:25,turn:.98,hb:1.85,drive:'awd',snd:[46,135,.45],st:[4,5,3,4],wing:'big',lights:4},
  {id:'pulga',name:'Pulga',cls:'Kit car · ligero y nervioso',style:'hatch',sc:[.94,.9,.82],wr:.37,num:'33',v:46,acc:21,grip:31,turn:1.15,hb:1.6,drive:'fwd',snd:[62,165,.25],st:[2,4,5,3],wing:'roof',lights:2},
- {id:'lince',name:'Lince',cls:'Años 70 · berlina de propulsión',style:'sedan',sc:[1,1.02,1.02],wr:.4,num:'9',v:46,acc:18,grip:24,turn:1.02,hb:1.95,drive:'rwd',snd:[38,100,.7],st:[2,3,3,5],wing:'duck',lights:'round'},
- {id:'bisonte',name:'Bisonte',cls:'Años 80 · cupé 4x4 turbo',style:'boxc',sc:[1.03,1,1.05],wr:.42,num:'4',v:51,acc:21.5,grip:26,turn:.95,hb:1.8,drive:'awd',snd:[42,120,.6],st:[4,4,3,3],wing:'big',lights:4},
- {id:'ciclon',name:'Ciclón',cls:'Finales de los 80 · 4x4 de pasos anchos',style:'box',sc:[1,1.02,.98],wr:.42,num:'6',v:52,acc:22.5,grip:27,turn:1.02,hb:1.8,drive:'awd',snd:[46,135,.5],st:[4,5,4,3],wing:'roof',lights:4},
- {id:'cometa',name:'Cometa',cls:'Años 90 · berlina 4x4',style:'sedan',sc:[1.02,1,1.03],wr:.42,num:'22',v:54,acc:23,grip:28,turn:1,hb:1.8,drive:'awd',snd:[44,128,.55],st:[5,4,5,3],wing:'mid',lights:4},
- {id:'relampago',name:'Relámpago',cls:'Años 90 · berlina evolución',style:'sedan',sc:[1.02,1,1.04],wr:.42,num:'8',v:55,acc:24,grip:27.5,turn:.98,hb:1.85,drive:'awd',snd:[46,138,.5],st:[5,5,4,3],wing:'tall',lights:4},
+ {id:'lince',name:'Lince',cls:'Años 70 · berlina de propulsión',style:'sedan',sc:[1,1.02,1.02],wr:.4,boxFlare:1,num:'9',v:46,acc:18,grip:24,turn:1.02,hb:1.95,drive:'rwd',snd:[38,100,.7],st:[2,3,3,5],wing:'duck',lights:'round'},
+ {id:'bisonte',name:'Bisonte',cls:'Años 80 · cupé 4x4 turbo',style:'boxc',sc:[1.03,1,1.05],wr:.42,num:'4',v:51,acc:21.5,grip:26,turn:.95,hb:1.8,drive:'awd',snd:[42,120,.6],st:[4,4,3,3],wing:'lip',lights:4},
+ {id:'ciclon',name:'Ciclón',cls:'Finales de los 80 · 4x4 de pasos anchos',style:'box',sc:[1,1.02,.98],wr:.42,num:'6',v:52,acc:22.5,grip:27,turn:1.02,hb:1.8,drive:'awd',snd:[46,135,.5],st:[4,5,4,3],wing:'roof',lights:'quad'},
+ {id:'cometa',name:'Cometa',cls:'Años 90 · berlina 4x4',style:'sedan',sc:[1.02,1,1.03],wr:.42,num:'22',v:54,acc:23,grip:28,turn:1,hb:1.8,drive:'awd',snd:[44,128,.55],st:[5,4,5,3],wing:'stand',lights:4},
+ {id:'relampago',name:'Relámpago',cls:'Años 90 · berlina evolución',style:'sedan',sc:[1.02,1,1.04],wr:.42,boxFlare:1,num:'8',v:55,acc:24,grip:27.5,turn:.98,hb:1.85,drive:'awd',snd:[46,138,.5],st:[5,5,4,3],wing:'tall',lights:4},
  {id:'granizo',name:'Granizo',cls:'Años 2000 · compacto 4x4',style:'hatch',sc:[1.01,1,1],wr:.42,num:'3',v:55,acc:23.5,grip:28.5,turn:1,hb:1.8,drive:'awd',snd:[50,140,.4],st:[5,5,5,3],wing:'big',lights:4}
 ];
 // lo que despide cada firme: colores, cantidad, tamaño
@@ -1072,17 +1072,18 @@ const STY={
    ext([[.82,.9],[.12,1.36],[-1.0,1.36],[-1.64,.98],[-1.64,.92]],1.5,M.glass,.05);
    box(1.6,.08,1.16,M.body,0,1.43,-.44);
    for(const sg of [-1,1]){box(.07,.46,.14,M.body,sg*.8,1.15,-.38);box(.16,.11,.2,M.acc,sg*1.02,1.06,.68);box(.06,.04,.2,M.dark,sg*.95,1.02,.66)}
-   h.flares([[-.62,.3],[.62,.3],[.56,.64],[.34,.8],[-.34,.8],[-.56,.64]],.95,.1,.47);
+   h.flares(C.boxFlare?[[-.66,.3],[.66,.3],[.66,.8],[-.66,.8]]:[[-.62,.3],[.62,.3],[.56,.64],[.34,.8],[-.34,.8],[-.56,.64]],.95,C.boxFlare?.13:.1,.47);
    for(const sg of [-1,1])box(.1,.12,1.3,M.dark,sg*.94,.36,.01);
    for(const x of [-.24,.24]){top(.24,1.08,M.stripe,x,.935,1.36,.09);top(.24,1.1,M.stripe,x,1.475,-.44)}
    box(1.98,.14,.3,M.dark,0,.32,2.16);
-   if(C.lights==='round'){box(1.4,.2,.05,M.grille,0,.62,2.27);for(const sg of [-1,1]){h.lamp(sg*.6,.62,2.27,.14,M.chrome);h.lamp(sg*.3,.4,2.36,.15,M.dark)}}
+   if(C.lights==='round'){box(1.76,.22,.05,M.dark,0,.62,2.27);for(const sg of [-1,1])box(.34,.15,.06,M.lamp,sg*.62,.62,2.28);for(const x of [-.62,-.21,.21,.62])h.lamp(x,.4,2.4,.13,M.dark)}
    else{box(1.2,.12,.05,M.grille,0,.5,2.27);for(const sg of [-1,1])box(.46,.13,.06,M.lamp,sg*.68,.64,2.24);box(1.15,.12,.16,M.dark,0,.98,2.0);for(const x of [-.43,-.145,.145,.43])h.lamp(x,1.02,2.09,.125)}
    for(const sg of [-1,1])box(.08,.08,.12,M.hook,sg*.75,.32,2.32);
    box(1.94,.18,.24,M.dark,0,.4,-2.3);
    for(const sg of [-1,1]){box(.46,.14,.05,M.red,sg*.62,.8,-2.32);box(.08,.08,.12,M.hook,sg*.72,.32,-2.36)}
    box(.5,.14,.02,M.white,0,.6,-2.32);
    if(C.wing==='tall'){for(const [y,z,w] of [[1.42,-2.02,.34],[1.2,-1.96,.26]])box(1.74,.06,w,M.acc,0,y,z);for(const sg of [-1,1]){box(.05,.5,.46,M.body,sg*.87,1.24,-2.0);box(.07,.42,.08,M.dark,sg*.5,1.2,-1.98)}}
+   else if(C.wing==='stand'){box(1.74,.06,.38,M.acc,0,1.36,-2.02);for(const sg of [-1,1]){box(.05,.2,.44,M.body,sg*.87,1.33,-2.02);box(.07,.36,.1,M.dark,sg*.5,1.16,-1.98)}}
    else if(C.wing==='mid'){box(1.7,.06,.34,M.acc,0,1.2,-2.0);for(const sg of [-1,1])box(.05,.24,.4,M.body,sg*.85,1.12,-2.0)}
    else{const dk=box(1.5,.05,.26,M.acc,0,1.02,-2.12);dk.rotation.x=.25}
    h.common(.55,-2.34,.82,1.72,-.95)}},
@@ -1097,8 +1098,9 @@ const STY={
    for(const sg of [-1,1])box(.16,.16,1.3,M.dark,sg*1.0,.38,.01);
    for(const x of [-.24,.24]){top(.24,1.1,M.stripe,x,.885,1.48,.1);top(.24,1.7,M.stripe,x,1.525,-.6)}
    box(2.0,.16,.3,M.dark,0,.34,2.08);box(1.3,.14,.05,M.grille,0,.6,2.19);
-   for(const sg of [-1,1]){box(.36,.16,.06,M.lamp,sg*.7,.62,2.18);box(.08,.08,.12,M.hook,sg*.75,.32,2.24)}
-   box(1.15,.12,.16,M.dark,0,.98,1.96);for(const x of [-.43,-.145,.145,.43])h.lamp(x,1.02,2.05,.125);
+   for(const sg of [-1,1])box(.08,.08,.12,M.hook,sg*.75,.32,2.24);
+   if(C.lights==='quad'){box(1.7,.26,.05,M.dark,0,.62,2.19);for(const sg of [-1,1]){h.lamp(sg*.68,.62,2.2,.13,M.dark);h.lamp(sg*.38,.62,2.2,.09,M.dark)}}
+   else{for(const sg of [-1,1])box(.36,.16,.06,M.lamp,sg*.7,.62,2.18);box(1.15,.12,.16,M.dark,0,.98,1.96);for(const x of [-.43,-.145,.145,.43])h.lamp(x,1.02,2.05,.125)}
    box(1.96,.2,.24,M.dark,0,.4,-2.14);
    for(const sg of [-1,1]){box(.3,.3,.05,M.red,sg*.72,.76,-2.14);box(.08,.08,.12,M.hook,sg*.72,.32,-2.2)}
    box(.5,.14,.02,M.white,0,.58,-2.15);
@@ -1115,12 +1117,13 @@ const STY={
    for(const sg of [-1,1])box(.12,.14,1.6,M.dark,sg*.96,.36,.03);
    for(const x of [-.24,.24]){top(.24,1.2,M.stripe,x,.885,1.6,.08);top(.24,1.2,M.stripe,x,1.465,-.3)}
    box(2.0,.16,.3,M.dark,0,.34,2.3);box(1.0,.14,.05,M.grille,0,.6,2.42);
-   for(const sg of [-1,1]){box(.42,.15,.06,M.lamp,sg*.7,.62,2.41);box(.08,.08,.12,M.hook,sg*.75,.3,2.42)}
+   box(1.84,.22,.05,M.dark,0,.62,2.41);for(const sg of [-1,1]){box(.24,.14,.06,M.lamp,sg*.8,.62,2.42);box(.24,.14,.06,M.lamp,sg*.52,.62,2.42);box(.08,.08,.12,M.hook,sg*.75,.3,2.42)}
    box(1.15,.12,.16,M.dark,0,.96,2.12);for(const x of [-.43,-.145,.145,.43])h.lamp(x,1.0,2.21,.125);
    box(1.96,.18,.24,M.dark,0,.4,-2.38);
-   for(const sg of [-1,1]){box(.5,.13,.05,M.red,sg*.6,.8,-2.4);box(.08,.08,.12,M.hook,sg*.72,.3,-2.44)}
+   box(1.8,.14,.05,M.red,0,.8,-2.4);for(const sg of [-1,1])box(.08,.08,.12,M.hook,sg*.72,.3,-2.44);
    box(.5,.14,.02,M.white,0,.6,-2.4);
-   box(1.86,.07,.46,M.acc,0,1.36,-2.06);for(const sg of [-1,1]){box(.05,.38,.54,M.body,sg*.92,1.26,-2.06);box(.07,.36,.1,M.dark,sg*.5,1.16,-2.0)}
+   if(C.wing==='lip')box(1.7,.05,.22,M.dark,0,1.0,-2.3);
+   else{box(1.86,.07,.46,M.acc,0,1.36,-2.06);for(const sg of [-1,1]){box(.05,.38,.54,M.body,sg*.92,1.26,-2.06);box(.07,.36,.1,M.dark,sg*.5,1.16,-2.0)}}
    h.common(.55,-2.42,.84,1.7,-.8)}},
  // cuña corta de motor central: muy baja, parabrisas envolvente, persiana sobre el motor y alerón sobre el techo
  stub:{w:.962,wx:1.0,wz:[1.18,-1.16],plate:[.58,-.12],stA:[.74,.45],stB:[.74,-.8],roofN:[1.315,-.1],gh:[[.95,.78],[.25,1.22]],cab:[.68,-.62,1.95],
@@ -1137,7 +1140,7 @@ const STY={
    for(const sg of [-1,1]){h.lamp(sg*.56,.56,2.06,.12,M.chrome);box(.08,.08,.12,M.hook,sg*.7,.32,2.12)}
    box(.9,.11,.05,M.grille,0,.46,2.12);
    box(1.9,.2,.24,M.dark,0,.42,-1.94);
-   for(const sg of [-1,1]){h.lamp(sg*.66,.74,-1.97,.1,M.dark);box(.08,.08,.12,M.hook,sg*.6,.32,-2.0)}
+   for(const sg of [-1,1]){h.lamp(sg*.74,.72,-1.97,.09,M.dark);h.lamp(sg*.5,.72,-1.97,.09,M.dark);box(.08,.08,.12,M.hook,sg*.6,.32,-2.0)}
    box(.5,.14,.02,M.white,0,.58,-1.98);
    box(1.62,.06,.36,M.acc,0,1.4,-.55);for(const sg of [-1,1])box(.05,.14,.3,M.body,sg*.8,1.33,-.52);
    h.common(.5,-1.98,.84,1.5,-.3)}},
@@ -1189,11 +1192,13 @@ function buildCar(ci){CAR=CARS[ci];const C=CAR,Y=STY[C.style];
  Y.build({box,ext,side,top,lamp,flares,common},C);
  // Rasgos de silueta visibles desde la vista de persecución y el garaje.
  if(C.id==='chispa'){
+  for(const sg of [-1,1])box(.16,.34,.05,M.red,sg*.76,.86,-2.17);
   for(const x of [-.61,.61])box(.065,.09,1.34,M.chrome,x,1.51,-.61);
   for(const z of [-1.04,-.23])box(1.42,.055,.09,M.dark,0,1.58,z);
   for(const x of [-.64,.64])lamp(x,.66,2.23,.165,M.chrome)
  }else if(C.id==='trueno'){
   for(const x of [-.82,-.4,.4,.82])box(.055,.21,.56,M.dark,x,.29,-2.05);
+  for(const sg of [-1,1])for(const z of [.62,-2.0])for(let k=0;k<3;k++)box(.03,.05,.3,M.dark,sg*.955,.5+k*.09,z);
   box(1.75,.065,.42,M.acc,0,.24,-2.15)
  }else if(C.id==='clasico'){
   for(const x of [-.9,.9])box(.06,.06,1.2,M.chrome,x,.5,0)
@@ -1205,6 +1210,9 @@ function buildCar(ci){CAR=CARS[ci];const C=CAR,Y=STY[C.style];
    box(.11,.18,1.55,M.acc,side*.95,.37,0);
    box(.06,.36,.53,M.acc,side*.89,1.45,-1.96)
   }
+ }else if(C.id==='granizo'){
+  // pilotos altos que suben por los pilares traseros hasta el techo
+  for(const sg of [-1,1]){const t=box(.13,.6,.05,M.red,sg*.76,1.14,-1.7);t.rotation.x=.78}
  }else if(C.id==='pulga'){
   box(1.97,.085,.38,M.dark,0,1.55,-1.51);
   for(const side of [-1,1]){
@@ -1229,7 +1237,7 @@ function buildCar(ci){CAR=CARS[ci];const C=CAR,Y=STY[C.style];
   else if(id==='clasico'){for(const sg of [-1,1]){cyl(.03,.03,.02,M.chrome,sg*.5,hY(1.55)+.01,1.55,10);fog(sg*.28,.46,.08)}box(.06,.05,.18,M.hook,.3,.3,fz+.02);mirror(M.body)}
   else if(id==='lince'){for(const sg of [-1,1])cyl(.03,.03,.02,M.chrome,sg*.45,hY(1.8)+.01,1.8,10);onHood(box(.9,.02,.5,M.dark,0,hY(1.6)+.012,1.6),1.6);mirror(M.chrome)}
   else if(id==='bisonte'){scoop(0,T0.z+.1,.7,.12,.6);splitter(1.95,.26);roofScoop(.44,.1,.34);mirror(M.body)}
-  else if(id==='ciclon'){splitter(2.0,.3,M.acc);vents(0,T0.z,.6,.36,4);roofScoop(.46,.12,.36);mirror(M.dark)}
+  else if(id==='ciclon'){splitter(2.0,.3,M.acc);for(const sg of [-1,1])vents(sg*.32,T0.z+.05,.34,.42,5);roofScoop(.46,.12,.36);mirror(M.dark)}
   else if(id==='cometa'){scoop(0,T0.z+.12,.6,.12,.5);splitter(1.9,.26);for(const sg of [-1,1])fog(sg*.62,.36,.07);mirror(M.body)}
   else if(id==='relampago'){splitter(2.0,.36,M.acc);for(const sg of [-1,1]){box(.36,.14,.05,M.grille,sg*.55,.38,fz-.02);vents(sg*.38,T0.z+.05,.3,.36,3)}mirror(M.acc)}
   else if(id==='granizo'){splitter(1.95,.3);vents(0,T0.z,.5,.3,3);roofScoop(.4,.1,.3);for(const sg of [-1,1])box(.07,.1,1.3,M.acc,sg*(Y.w+.03),.4,.03);mirror(M.dark)}
