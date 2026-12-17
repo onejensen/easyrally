@@ -1,7 +1,7 @@
 import {DurableObject} from 'cloudflare:workers';
 import '../routes.js';
 const {day,stages,daily,genPath}=globalThis.RallyRoutes;
-const cars={chispa:45,trueno:52,clasico:47,furia:58,halcon:53,pulga:46};
+const cars={chispa:45,trueno:52,clasico:47,furia:58,halcon:53,pulga:46,lince:46,bisonte:51,ciclon:52,cometa:54,relampago:55,granizo:55};
 const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'Content-Type','Access-Control-Allow-Methods':'POST, OPTIONS','Cache-Control':'no-store'};
 const reply=(data,status=200)=>Response.json(data,{headers:cors,status});
 const bad=(msg='Datos no válidos')=>reply({error:msg},400);

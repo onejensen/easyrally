@@ -789,11 +789,17 @@ const DAILY=RallyRoutes.daily(DKEY);
 STAGES.push(DAILY);
 const CARS=[
  {id:'chispa',name:'Chispa',cls:'Compacto · tracción delantera',style:'hatch',sc:[.93,1.02,.88],wr:.39,num:'12',v:45,acc:18,grip:29,turn:.92,hb:1.55,drive:'fwd',snd:[58,150,.3],st:[2,3,5,2],wing:'roof',lights:2},
- {id:'trueno',name:'Trueno',cls:'4x4 turbo actual',style:'hatch',sc:[1,1,1],wr:.42,num:'27',v:52,acc:20.5,grip:27,turn:1,hb:1.85,drive:'awd',snd:[48,130,.4],st:[4,4,4,4],wing:'big',lights:4},
+ {id:'trueno',name:'Tormenta',legacy:'Trueno',cls:'4x4 turbo actual',style:'hatch',sc:[1,1,1],wr:.42,num:'27',v:52,acc:20.5,grip:27,turn:1,hb:1.85,drive:'awd',snd:[48,130,.4],st:[4,4,4,4],wing:'big',lights:4},
  {id:'clasico',name:'Clásico',cls:'Años 70 · propulsión',style:'coupe',sc:[1,1,1],wr:.4,num:'5',v:47,acc:18.5,grip:23,turn:1.06,hb:2,drive:'rwd',snd:[40,105,.65],st:[3,3,2,5],wing:'duck',lights:'round'},
  {id:'furia',name:'Furia',cls:'Años 80 · 4x4 sin límites',style:'wedge',sc:[1.03,1,1.02],wr:.43,num:'1',v:58,acc:25,grip:25.5,turn:.96,hb:1.9,drive:'awd',snd:[44,140,.5],st:[5,5,3,4],wing:'huge',lights:4},
  {id:'halcon',name:'Halcón',cls:'Años 90 · 4x4 turbo',style:'coupe',sc:[1.02,1,1.04],wr:.42,num:'7',v:53,acc:23,grip:25,turn:.98,hb:1.85,drive:'awd',snd:[46,135,.45],st:[4,5,3,4],wing:'big',lights:4},
- {id:'pulga',name:'Pulga',cls:'Kit car · ligero y nervioso',style:'hatch',sc:[.88,.98,.82],wr:.37,num:'33',v:46,acc:21,grip:31,turn:1.15,hb:1.6,drive:'fwd',snd:[62,165,.25],st:[2,4,5,3],wing:'roof',lights:2}
+ {id:'pulga',name:'Pulga',cls:'Kit car · ligero y nervioso',style:'hatch',sc:[.88,.98,.82],wr:.37,num:'33',v:46,acc:21,grip:31,turn:1.15,hb:1.6,drive:'fwd',snd:[62,165,.25],st:[2,4,5,3],wing:'roof',lights:2},
+ {id:'lince',name:'Lince',cls:'Años 70 · berlina de propulsión',style:'coupe',sc:[1,1.02,1.02],wr:.4,num:'9',v:46,acc:18,grip:24,turn:1.02,hb:1.95,drive:'rwd',snd:[38,100,.7],st:[2,3,3,5],wing:'duck',lights:'round'},
+ {id:'bisonte',name:'Bisonte',cls:'Años 80 · cupé 4x4 turbo',style:'coupe',sc:[1.03,1,1.05],wr:.42,num:'4',v:51,acc:21.5,grip:26,turn:.95,hb:1.8,drive:'awd',snd:[42,120,.6],st:[4,4,3,3],wing:'big',lights:4},
+ {id:'ciclon',name:'Ciclón',cls:'Finales de los 80 · 4x4 de pasos anchos',style:'hatch',sc:[1,1.02,.98],wr:.42,num:'6',v:52,acc:22.5,grip:27,turn:1.02,hb:1.8,drive:'awd',snd:[46,135,.5],st:[4,5,4,3],wing:'roof',lights:4},
+ {id:'cometa',name:'Cometa',cls:'Años 90 · berlina 4x4',style:'coupe',sc:[1.02,1,1.03],wr:.42,num:'22',v:54,acc:23,grip:28,turn:1,hb:1.8,drive:'awd',snd:[44,128,.55],st:[5,4,5,3],wing:'big',lights:4},
+ {id:'relampago',name:'Relámpago',cls:'Años 90 · berlina evolución',style:'coupe',sc:[1.02,1,1.04],wr:.42,num:'8',v:55,acc:24,grip:27.5,turn:.98,hb:1.85,drive:'awd',snd:[46,138,.5],st:[5,5,4,3],wing:'big',lights:4},
+ {id:'granizo',name:'Granizo',cls:'Años 2000 · compacto 4x4',style:'hatch',sc:[1.01,1,1],wr:.42,num:'3',v:55,acc:23.5,grip:28.5,turn:1,hb:1.8,drive:'awd',snd:[50,140,.4],st:[5,5,5,3],wing:'big',lights:4}
 ];
 // lo que despide cada firme: colores, cantidad, tamaño
 const CHIPS={agua:{c:[0xd8ecf8,0xffffff],n:2,s:[.04,.09]},grava:{c:[0x9c7444,0x8a8580,0xb08550,0x6f6a64],n:1,s:[.05,.11]},arena:{c:[0xcdb07a,0xa99a86,0xe0c793],n:1.1,s:[.04,.1]},asfalto:{c:[],n:0,s:[0,0]},
@@ -877,7 +883,7 @@ function tyreTex(){const t=canvasTex(256,64,(g,w,h)=>{g.fillStyle='#2a2c30';g.fi
 const LIV=[{b:0xff6b4a,s:0xffffff,a:0x2b6cff,r:0xffffff},{b:0x2f6fe0,s:0xff8a3d,a:0xffffff,r:0xffffff},{b:0xf4f4f4,s:0x2b6cff,a:0xff3b5c,r:0x2d3340},{b:0x2f9e5e,s:0xffffff,a:0xffd23f,r:0xf2c14e},
  {b:0x25293d,s:0xed2345,a:0xffbe29,r:0xffbe29},{b:0xffc526,s:0x162237,a:0x00b8a2,r:0x24344a},
  {b:0x00a9a0,s:0xffffef,a:0xff6536,r:0xfff9dd},{b:0x6121b8,s:0xe696ff,a:0xffda49,r:0xffda49}];
-const teamColors={chispa:2,trueno:0,clasico:3,furia:4,halcon:1,pulga:5};
+const teamColors={chispa:2,trueno:0,clasico:3,furia:4,halcon:1,pulga:5,lince:1,bisonte:2,ciclon:0,cometa:3,relampago:4,granizo:5};
 const colorKey='easyrally.garage';
 try{
  const saved=JSON.parse(localStorage.getItem(colorKey)||'null'),legacy=localStorage.getItem('easyrally.liv');
@@ -2335,7 +2341,7 @@ function flag(st){
  const b=st.base||st,[code,name]=countries[b.rally||b.id];
  return `<img class="flag" src="vendor/flags/${code}.svg" alt="${name}" title="${name}">`
 }
-const difficulty={chispa:0,trueno:1,clasico:2,furia:3,halcon:2,pulga:1};
+const difficulty={chispa:0,trueno:1,clasico:2,furia:3,halcon:2,pulga:1,lince:2,bisonte:2,ciclon:2,cometa:1,relampago:2,granizo:1};
 const levels=['Novato','Medio','Experto','Extremo'];
 // Tramos: primero la rejilla de rallies (orden de calendario), luego los 3 tramos del rally elegido
 let pickRally=null;
