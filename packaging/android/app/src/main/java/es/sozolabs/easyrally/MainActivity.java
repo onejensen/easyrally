@@ -1,4 +1,4 @@
-package es.sozo3d.easyrally;
+package es.sozolabs.easyrally;
 
 import com.getcapacitor.BridgeActivity;
 

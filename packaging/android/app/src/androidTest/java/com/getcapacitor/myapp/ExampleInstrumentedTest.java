@@ -21,6 +21,6 @@ public class ExampleInstrumentedTest {
         // Context of the app under test.
         Context appContext = InstrumentationRegistry.getInstrumentation().getTargetContext();
 
-        assertEquals("es.sozo3d.easyrally", appContext.getPackageName());
+        assertEquals("es.sozolabs.easyrally", appContext.getPackageName());
     }
 }

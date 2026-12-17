@@ -1,6 +1,6 @@
 # EasyRally · compilaciones locales
 
-El juego se edita en el index.html de la raíz. Los paquetes usan copias locales. La carpeta packaging queda excluida del despliegue web. Los proyectos usan el identificador provisional es.sozo3d.easyrally. Confirmarlo antes de registrar las aplicaciones.
+El juego se edita en el index.html de la raíz. Los paquetes usan copias locales. La carpeta packaging queda excluida del despliegue web. Los proyectos usan el identificador es.sozolabs.easyrally, el que se registra en Google Play y en App Store Connect. No cambiarlo una vez publicada la app: las tiendas lo tratan como otra aplicación.
 
 ## Recompilar en Mac
 
