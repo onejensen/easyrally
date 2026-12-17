@@ -1,6 +1,6 @@
 const fs=require('node:fs'),assert=require('node:assert/strict'),{execFileSync:run}=require('node:child_process');
 (async()=>{
- const asar=await import('@electron/asar'),files=['index.html','routes.js','progress.js','boards.js'];
+ const asar=await import('@electron/asar'),files=['index.html','routes.js','progress.js','boards.js','poster.js'];
  for(const name of ['darwin-arm64','darwin-x64','linux-x64','win32-x64']){
   const dir='out/EasyRally-'+name,mac=name.startsWith('darwin');
   if(mac)run('codesign',['--verify','--deep',dir+'/EasyRally.app']);

@@ -15,3 +15,13 @@ test('contraste de los textos',()=>{for(const [a,b] of [['ink','paper'],['ink2',
 test('inicio y mejores tiempos sin estilo afilado',()=>assert.deepEqual(dirty(['#menu$','#menu .card','#home','.hero','.hub','.bar','.launch','#menu .go','#today','#hiscore','#hs','.hsStage','.hsTimer']),[]));
 test('foco naranja',()=>{const r=rules.find(r=>/(^|,)\s*\.gpf\b/.test(r.sel));assert.ok(r,'falta regla .gpf');assert.match(r.body,/var\(--acc\)/)});
 test('inicio sin foto y con franjas',()=>{assert.doesNotMatch(css,/url\(og\.jpg\)/);const h=html.slice(html.indexOf('id="home"'),html.indexOf('class="hubBody"'));assert.match(h,/class="stripes"/)});
+// póster y fondo según de dónde vienes
+const fb=html.indexOf('function backdropFor(');
+const backdropFor=fb>0?new Function(html.slice(fb,html.indexOf('// fin backdropFor',fb))+'return backdropFor')():null;
+test('fondo según de dónde vienes',()=>{assert.ok(backdropFor,'falta backdropFor');
+ assert.equal(backdropFor('menu',false),'poster');assert.equal(backdropFor('race',true),'race');assert.equal(backdropFor('count',true),'race');assert.equal(backdropFor('done',false),'race')});
+test('póster montado y enganchado',()=>{assert.match(html,/<script src="poster\.js"><\/script>/);assert.match(html,/id="poster"/);
+ const i=html.indexOf('function refreshMenu('),rm=html.slice(i,html.indexOf('\nfunction ',i+1));assert.match(rm,/RallyPoster\.apply\(\$\('poster'\),STAGES\[stI\]\.surf\)/);
+ assert.match(html,/dataset\.back=backdropFor\(state,paused\)/);
+ for(const f of ['packaging/web.cjs','packaging/verify.cjs'])assert.match(fs.readFileSync(__dirname+'/../'+f,'utf8'),/'poster\.js'/,f)});
+test('póster quieto con movimiento reducido',()=>assert.match(css,/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[^}]*#poster/));

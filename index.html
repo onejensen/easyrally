@@ -445,6 +445,18 @@ img.flag{width:26px;height:19px;border-radius:3px;box-shadow:0 0 0 1px #182f4826
 }
 @media(max-height:520px) and (orientation:landscape) and (min-width:900px){#menu .hub#home{grid-template-columns:38% 62%;max-width:560px}#hsRows li:nth-child(n+6):not(.me){display:none}#hiscore{padding:10px}}
 @media(prefers-reduced-motion:reduce){#hsRows li,#hsBar,.liveTag::before{animation:none!important}}
+/* póster de los 70 detrás del menú (poster.js): colores por firme en --ps-*, fundido al cambiar de rally */
+#poster{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}#poster svg{width:100%;height:100%;display:block}
+#menu>.card,#hiscore{position:relative;z-index:1}
+#menu[data-back=race] #poster{display:none}
+#poster *{transition:fill .4s,stop-color .4s}
+#poster .ps-sun{fill:var(--ps-sun1)}#poster .ps-sun2{fill:var(--ps-sun2)}#poster .ps-band{fill:var(--ps-sky2)}
+#poster .ps-h1{fill:var(--ps-h1)}#poster .ps-h2{fill:var(--ps-h2)}#poster .ps-h3{fill:var(--ps-h3)}
+#poster .ps-road{fill:var(--ps-road)}#poster .ps-tree{fill:var(--ps-tree)}#poster .ps-cloud{fill:var(--ps-cloud)}
+#poster .ps-stripe.s1{fill:var(--acc)}#poster .ps-stripe.s2{fill:var(--mus)}#poster .ps-stripe.s3{fill:var(--teal)}
+#poster .ps-clouds{animation:psClouds 90s ease-in-out infinite alternate}@keyframes psClouds{to{transform:translateX(-140px)}}
+#poster .ps-sunG{transform-box:fill-box;transform-origin:center;animation:psSun 8s ease-in-out infinite alternate}@keyframes psSun{to{transform:scale(1.02)}}
+@media (prefers-reduced-motion:reduce){#poster *{animation:none!important}}
 </style>
 </head>
 <body>
@@ -486,7 +498,7 @@ img.flag{width:26px;height:19px;border-radius:3px;box-shadow:0 0 0 1px #182f4826
   <button class="big" id="gas">Gas</button>
 </div>
 
-<div id="menu">  <div class="card hub" id="home">
+<div id="menu"><div id="poster" aria-hidden="true"></div>  <div class="card hub" id="home">
     <div class="hero"><small id="heroTag">RALLY  •  16 PAÍSES</small><h1>Easy<span>Rally</span></h1><div class="stripes" aria-hidden="true"><b></b><b></b><b></b></div></div>
     <div class="hubBody">
       <button class="launch go" id="quick"></button>
@@ -621,6 +633,7 @@ img.flag{width:26px;height:19px;border-radius:3px;box-shadow:0 0 0 1px #182f4826
 <script src="routes.js"></script>
 <script src="progress.js"></script>
 <script src="boards.js"></script>
+<script src="poster.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -2465,7 +2478,7 @@ function share(t){const m=medalOf(t),url=SITE+'?reto='+STG.id+'&t='+Math.round(t
  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt+'\n'+url).then(ok,show);else show()}
 function showPick(){rivalTrace=null;const wasTour=career;home();if(wasTour)series('tour');refreshMenu();if(state==='done'){
  // Silenciar antes de cancelar el fundido de meta. El menú no actualiza el motor.
- state='menu';freeze(false);
+ state='menu';freeze(false);$('menu').dataset.back=backdropFor(state,paused);
  if(ac)ac.suspend().catch(()=>{});
  place(START-Math.round(12/SEG));S.prog=S.idx;cam.init=false;clearSkids();dirt=0;paint()
 }}
@@ -2500,7 +2513,7 @@ function applyOwned(skus){let ch=false;const put=(t,id)=>{if(!PROG.bought[t].inc
 function buyTag(sku){return PLAT.canBuy&&!DEMO?`<span class="buy" data-sku="${sku}">Desbloquear</span>`:''}
 function tryBuy(sku){PLAT.buy(sku).then(ok=>{if(ok)applyOwned([sku]);else lockMsg('No se ha completado la compra','')})}
 if(PLAT.canBuy&&!DEMO)PLAT.owned().then(applyOwned);
-function refreshMenu(){markColor();drawStList();drawCarList();
+function refreshMenu(){RallyPoster.apply($('poster'),STAGES[stI].surf);markColor();drawStList();drawCarList();
  $('bGo').textContent=returnTo==='series'?'Confirmar coche':'Correr · '+stageLabel(stI);
  $('garageName').textContent=CAR.name+' · '+levels[difficulty[CAR.id]];dirtyView=true;$('bCfg').textContent='Ajustes · '+CFG.mode;document.querySelectorAll('#stList .tile').forEach(b=>b.classList.toggle('on',b.dataset.r?b.dataset.r===STAGES[stI]?.rally&&stI!==NB:+b.dataset.i===stI));
  document.querySelectorAll('#carList .tile').forEach(b=>b.classList.toggle('on',+b.dataset.i===carI));
@@ -2621,7 +2634,10 @@ $('awards').onclick=()=>{drawAch();showCard('ach')};
 
 const CARDS=['home','boards','series','pick','res','pause','cfg','ach'];
 let cfgFrom='pick',paused=false,keyCap=null;
-function showCard(id){$('menu').classList.remove('fin');for(const c of CARDS)$(c).classList.toggle('hide',c!==id);$('menu').dataset.card=id;if(window.hsCard)hsCard(id);$('menu').classList.remove('hide');$('menu').scrollTop=0;
+// detrás del menú: el póster si vienes del menú principal; la carrera si vienes de ella (pausa, resultado y lo que se abre desde ahí)
+function backdropFor(state,paused){return paused||state==='done'?'race':'poster'} // fin backdropFor
+$('poster').innerHTML=RallyPoster.svg();
+function showCard(id){$('menu').classList.remove('fin');$('menu').dataset.back=backdropFor(state,paused);for(const c of CARDS)$(c).classList.toggle('hide',c!==id);$('menu').dataset.card=id;if(window.hsCard)hsCard(id);$('menu').classList.remove('hide');$('menu').scrollTop=0;
  if(GP.active)setTimeout(()=>navFirst(),30)}
 function pauseGame(){if(paused||!(state==='race'||state==='count'))return;paused=true;for(const k of ['l','r','u','d','hb','gas','brk','hbT','al','ar'])inp[k]=0;
  if(ac&&ac.state==='running')ac.suspend().catch(()=>{});if(window.speechSynthesis)speechSynthesis.cancel();
