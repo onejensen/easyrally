@@ -1386,9 +1386,10 @@ function ripple(x,y,z,size){const r=RIP[ripI++%RIP.length];r.t=0;r.size=size;r.m
 function updRipples(dt){for(const r of RIP){if(r.t>=1)continue;r.t=Math.min(1,r.t+dt*1.25);const e=1-(1-r.t)**2,s=r.size*(.4+2.4*e);r.m.scale.set(s,1,s*1.25);r.m.material.opacity=.45*(1-r.t);if(r.t>=1)r.m.visible=false}}
 // chapoteo: ruido filtrado que baja de agudo a grave
 let splB=null;
-function splashSnd(v){if(!ac||FINV)return;if(!splB){splB=ac.createBuffer(1,ac.sampleRate*.6|0,ac.sampleRate);const d=splB.getChannelData(0);for(let k=0;k<d.length;k++)d[k]=(Math.random()*2-1)*Math.pow(1-k/d.length,2)}
- const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain(),t0=ac.currentTime;s.buffer=splB;f.type='bandpass';f.Q.value=.9;f.frequency.setValueAtTime(2600,t0);f.frequency.exponentialRampToValueAtTime(500,t0+.45);
- g.gain.setValueAtTime(Math.min(.9,.25+v*.7),t0);g.gain.exponentialRampToValueAtTime(.001,t0+.55);s.connect(f);f.connect(g);g.connect(carFx||sfxBus);s.start(t0);s.stop(t0+.6)}
+let splT=0;
+function splashSnd(v){if(!ac||FINV||ac.currentTime-splT<.22)return;splT=ac.currentTime;if(!splB){splB=ac.createBuffer(1,ac.sampleRate*.6|0,ac.sampleRate);const d=splB.getChannelData(0);for(let k=0;k<d.length;k++)d[k]=(Math.random()*2-1)*Math.pow(1-k/d.length,2)}
+ const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain(),t0=ac.currentTime;s.buffer=splB;f.type='bandpass';f.Q.value=.7;f.frequency.setValueAtTime(1700,t0);f.frequency.exponentialRampToValueAtTime(380,t0+.32);
+ g.gain.setValueAtTime(.06+v*.16,t0);g.gain.exponentialRampToValueAtTime(.001,t0+.4);s.connect(f);f.connect(g);g.connect(carFx||sfxBus);s.start(t0);s.stop(t0+.6)}
 // salpicadura al pisar un charco: abanico de agua a los lados, gotas y ondas; en el barro, agua marrón y el coche se mancha
 function splash(x,y,z,spd,mud,rx,rz,fx,fz,big){const k=clamp(spd/30,0,1),wc=mud?0x9c7c58:0xf2f9fd,dc=mud?[0x5a3e24,0x8a6a48,0xa48460]:[0xd8eef8,0xffffff,0xb4d6e8];
  for(let n=0,N=(big?4:1)+k*5|0;n<N;n++){const sd=rnd()<.5?-1:1,o=2.5+rnd()*4+k*6,d=puff(x+rx*sd*.35,y+.2,z+rz*sd*.35,(rx*sd*o+fx*spd*.25)*4,(rz*sd*o+fz*spd*.25)*4,.55+rnd()*.5+k*.9,wc,1.8+rnd()*.4,4+rnd()*3+k*4,mud?.7:.75,1.5);d.g=12}
@@ -1795,7 +1796,7 @@ function buildStage(k){
   for(let u=0;u<2;u++)for(let v=0;v<2;v++){g.fillStyle=(u+v)%2?'#fff':'#1d2a3a';g.fillRect(mx(PX[FIN])-7+u*7,mz(PZ[FIN])-7+v*7,7,7)}}
  world.traverse(o=>{if(!o.isMesh||o.userData.ns)return;if(o.userData.gnd){o.receiveShadow=true;return}if(o.material&&o.material.fog===false)return;o.castShadow=true});
  PARS[STG.id]=profile(CUR.subarray(START-Math.round(12/SEG),FIN+1),SEG,STG.surf,W);
- clearSkids();clearDebris();clearBlades();called.clear();state='menu';place(START-Math.round(12/SEG));S.prog=S.idx;cam.init=false}
+ clearSkids();clearDebris();clearBlades();clearAmb();called.clear();state='menu';place(START-Math.round(12/SEG));S.prog=S.idx;cam.init=false}
 
 // ---------- estado ----------
 const TS=1.5; // escala de tiempo arcade: el mundo va un 50% más rápido de lo que marca el velocímetro
@@ -2375,7 +2376,7 @@ function resetCar(){if(state!=='race'&&state!=='count'||paused)return;if(state==
 $('bReset').onclick=()=>resetCar();
 
 // ---------- carrera ----------
-function start(){if(boards.askPilot(start))return;state='count';paused=false;freeze(false);unsmash();ensureAudio();dirt=0;raceHits=raceResets=0;driftT=0;jmp=null;paint();called.clear();brakeCalls.clear();brakingFor=null;metaCall=false;crowdReset();say('Atentos. Salimos en tres');$('menu').classList.add('hide');
+function start(){if(boards.askPilot(start))return;state='count';paused=false;freeze(false);clearAmb();unsmash();ensureAudio();dirt=0;raceHits=raceResets=0;driftT=0;jmp=null;paint();called.clear();brakeCalls.clear();brakingFor=null;metaCall=false;crowdReset();say('Atentos. Salimos en tres');$('menu').classList.add('hide');
  place(START-Math.round(12/SEG));S.prog=S.idx;splits=[];raceT=0;countT=3.999;lastC=4;clearSkids();cam.init=false;gRec=[];gT=0;setupGhost();boards.start();updHud()}
 $('bGo').onclick=()=>returnTo==='series'?series(seriesType):start();
 let lastC=4;
@@ -2851,6 +2852,54 @@ function drawFx(spd,dt){const w=fxC.width,h=fxC.height;fctx.clearRect(0,0,w,h);d
 const fo=new THREE.Object3D();fo.matrixAutoUpdate=false;
 const fM=new THREE.Matrix4(),fA=new THREE.Matrix4(),fR=new THREE.Matrix4();
 // el público salta y anima: unos con los brazos arriba saludando, otros aplaudiendo
+// ---- vida en el cielo: bandadas de pájaros de vez en cuando y, a veces, un avión o un zepelín cruzando a lo lejos ----
+const AMB={birds:[],craft:null,tB:14,tC:35},_aF=new THREE.Vector3(),_aR=new THREE.Vector3();
+const birdWing=(()=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([0,0,.28,0,0,-.22,1.15,.05,-.12],3));return g})(),
+ birdBody=new THREE.BoxGeometry(.16,.13,.62),birdMat=new THREE.MeshBasicMaterial({color:0x2f2925,side:THREE.DoubleSide});
+function bird(){const b=new THREE.Group(),L=new THREE.Mesh(birdWing,birdMat),R=new THREE.Mesh(birdWing,birdMat);R.scale.x=-1;b.add(new THREE.Mesh(birdBody,birdMat),L,R);b.userData={L,R,ph:rnd()*6,f:9+rnd()*4};return b}
+// trino corto: dos a cuatro silbidos agudos, muy bajitos
+function chirpSnd(k){if(!ac||FINV)return;const t0=ac.currentTime+.05,n=2+(rnd()*3|0);
+ for(let i=0;i<n;i++){const o=ac.createOscillator(),g=ac.createGain(),t=t0+i*(.08+rnd()*.07),f=2500+rnd()*1900;o.type='sine';o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*(1.2+rnd()*.35),t+.05);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.035*k,t+.012);g.gain.exponentialRampToValueAtTime(.001,t+.09);o.connect(g);g.connect(sfxBus);o.start(t);o.stop(t+.11)}}
+function aimAmb(){camera.getWorldDirection(_aF);_aF.y=0;_aF.normalize();_aR.set(-_aF.z,0,_aF.x)}
+function spawnFlock(){aimAmb();const sd=rnd()<.5?-1:1,n=3+(rnd()*6|0),g=new THREE.Group(),
+  v=_aR.clone().multiplyScalar(sd*(5+rnd()*4)).addScaledVector(_aF,6+rnd()*5);
+ g.position.copy(camera.position).addScaledVector(_aF,80+rnd()*60).addScaledVector(_aR,-sd*(20+rnd()*30));g.position.y+=5+rnd()*7;g.rotation.y=Math.atan2(v.x,v.z);
+ for(let i=0;i<n;i++){const b=bird(),j=Math.ceil(i/2);b.position.set((i%2?1:-1)*j*(1.3+rnd()*.6),(rnd()-.5)*1.4,-j*(1.2+rnd()*.8));b.scale.setScalar(1.6+rnd()*.5);g.add(b)}
+ scene.add(g);AMB.birds.push({g,v,t:0,sang:false});chirpSnd(.8)}
+// avión de línea muy alto con su estela, o zepelín lento más cerca; sin marcas
+function plane(){const g=new THREE.Group(),m=std(0xf1f1ee,{fog:false}),b=new THREE.Mesh(new THREE.CylinderGeometry(.9,.55,15,8),m);b.rotation.x=Math.PI/2;
+ const w=new THREE.Mesh(new THREE.BoxGeometry(21,.28,2.8),m),t=new THREE.Mesh(new THREE.BoxGeometry(7,.22,1.5),m),f=new THREE.Mesh(new THREE.BoxGeometry(.25,3.2,2.2),m);
+ w.position.z=.8;t.position.z=-6.6;f.position.set(0,1.6,-6.6);
+ const tr=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.5,fog:false,depthWrite:false}));tr.position.z=-8;
+ g.add(b,w,t,f,tr);g.userData.trail=tr;return g}
+function zeppelin(){const g=new THREE.Group(),m=std(0xd8d0bf,{fog:false}),d=std(0x9a8f7c,{fog:false}),b=new THREE.Mesh(new THREE.SphereGeometry(1,18,10),m);b.scale.set(5.5,5.5,20);
+ const gd=new THREE.Mesh(new THREE.BoxGeometry(2.4,1.5,6.5),d);gd.position.set(0,-5.9,2);g.add(b,gd);
+ for(let k=0;k<4;k++){const fin=new THREE.Mesh(new THREE.BoxGeometry(.35,5.5,5),d),a=k*Math.PI/2;fin.position.set(Math.sin(a)*4.6,Math.cos(a)*4.6,-16.5);fin.rotation.z=-a;g.add(fin)}return g}
+function spawnCraft(){aimAmb();const zep=rnd()<.4,sd=rnd()<.5?-1:1,g=zep?zeppelin():plane(),sp=zep?7+rnd()*3:62+rnd()*18,
+  v=_aR.clone().multiplyScalar(sd*sp).addScaledVector(_aF,(rnd()-.5)*sp*.3);
+ g.position.copy(camera.position).addScaledVector(_aF,zep?480+rnd()*220:950+rnd()*350).addScaledVector(_aR,-sd*(zep?60+rnd()*140:1100+rnd()*200));g.position.y+=zep?32+rnd()*26:95+rnd()*55;
+ g.rotation.y=Math.atan2(v.x,v.z);const mats=new Set();g.traverse(o=>{if(o.material)mats.add(o.material)});for(const m of mats){m.userData.op=m.opacity;m.transparent=true;m.opacity=0}
+ scene.add(g);AMB.craft={g,v,t:0,life:zep?55+rnd()*20:34,zep,mats,snd:zep?null:droneSnd()}}
+// zumbido lejano del avión: ruido grave filtrado que sube y baja mientras cruza
+let drB=null;
+function droneSnd(){if(!ac||FINV)return null;if(!drB){drB=ac.createBuffer(1,ac.sampleRate*2|0,ac.sampleRate);const d=drB.getChannelData(0);for(let k=0;k<d.length;k++)d[k]=Math.random()*2-1}
+ const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=drB;s.loop=true;s.playbackRate.value=.35;
+ f.type='lowpass';f.frequency.value=260;g.gain.value=0;s.connect(f);f.connect(g);g.connect(sfxBus);s.start();return {s,g}}
+function clearAmb(){for(const b of AMB.birds)scene.remove(b.g);AMB.birds.length=0;clearAmbCraft();AMB.tB=10+rnd()*15;AMB.tC=25+rnd()*40}
+function updAmb(dt,t){if(state==='menu')return;const wet=WX&&WX.k!=='snow';
+ if((AMB.tB-=dt)<0){AMB.tB=(wet?45:18)+rnd()*(wet?50:30);if(AMB.birds.length<2)spawnFlock()}
+ if((AMB.tC-=dt)<0){AMB.tC=70+rnd()*90;if(!AMB.craft)spawnCraft()}
+ for(let i=AMB.birds.length-1;i>=0;i--){const B=AMB.birds[i];B.t+=dt;B.g.position.addScaledVector(B.v,dt);B.g.position.y+=Math.sin(B.t*.8)*dt*.6;
+  for(const b of B.g.children){const u=b.userData,a=Math.sin(t*u.f+u.ph)*.75*(.4+.6*Math.max(0,Math.sin(t*.7+u.ph)));u.L.rotation.z=a;u.R.rotation.z=-a}
+  if(!B.sang&&B.t>5&&rnd()<.5){B.sang=true;chirpSnd(.6)}else if(B.t>5)B.sang=true;
+  if(B.t>28||B.g.position.distanceTo(camera.position)>320){scene.remove(B.g);AMB.birds.splice(i,1)}}
+ const C=AMB.craft;if(C){C.t+=dt;C.g.position.addScaledVector(C.v,dt);const op=Math.min(1,C.t/3,(C.life-C.t)/3);
+  for(const m of C.mats)m.opacity=Math.max(0,op)*m.userData.op;
+  if(C.g.userData.trail){const L=Math.min(260,C.t*45),tr=C.g.userData.trail;tr.scale.set(.9,.9,L);tr.position.z=-8-L/2}
+  if(C.snd){const d=C.g.position.distanceTo(camera.position);C.snd.g.gain.setTargetAtTime(Math.max(0,op)*clamp(1-(d-500)/900,0,1)*.05,ac.currentTime,.3)}
+  if(C.t>C.life)clearAmbCraft()}}
+function clearAmbCraft(){const c=AMB.craft;if(!c)return;scene.remove(c.g);c.g.traverse(o=>{if(o.geometry)o.geometry.dispose()});for(const m of c.mats)m.dispose();if(c.snd){try{c.snd.s.stop()}catch(e){}}AMB.craft=null}
 function updFans(t){if(!fans.length)return;for(let k=0;k<fans.length;k++){const f=fans[k],w=t*6*f.jk+f.ph,j=Math.max(0,Math.sin(w))*.3;
  fo.position.set(f.x,f.y+j,f.z);fo.rotation.set(0,f.yaw,0);fo.scale.setScalar(f.sc);fo.updateMatrix();fM.copy(fo.matrix);
  fans.legs.setMatrixAt(k,fM);fans.body.setMatrixAt(k,fM);fans.head.setMatrixAt(k,fM);fans.hair.setMatrixAt(k,fM);fans.eyes.setMatrixAt(k,fM);
@@ -2946,7 +2995,7 @@ function frame(now){requestAnimationFrame(frame);let dt=Math.min(.05,(now-last)/
   if(state==='race'&&cam.thr&&!thrN&&spd>16&&rnd()<.55){pop();flame(1)}
   if(exFn>0){if(state!=='menu'||rnd()<.5)puff(_v.x-fx*.5,_v.y+.05,_v.z-fz*.5,-fx*10*exFn+S.vx*.3,-fz*10*exFn+S.vz*.3,.45+exFn*.35,0x4a4a4e,2.2,.5+rnd()*.4,.4);exFn=0}
   cam.thr=thrN}
- updDust(dt);updDebris(dt);updBlades(dt);updRipples(dt);updWeather(t);updFans(t);if(clouds)clouds.rotation.y+=dt*.004;
+ updDust(dt);updDebris(dt);updBlades(dt);updRipples(dt);updWeather(t);updFans(t);updAmb(dt,t);if(clouds)clouds.rotation.y+=dt*.004;
  // cámara
  const look=Math.atan2(S.vx,S.vz),vfast=spd>3;let target=S.th;if(vfast&&S.vf>0)target=S.th+wrapA(look-S.th)*(CFG.mode==='Arcade'?.35:.35+.27*clamp(Math.abs(S.beta),0,1));
  const snap=!cam.init;if(snap){cam.yaw=target;cam.init=true}cam.yaw+=wrapA(target-cam.yaw)*Math.min(1,dt*3.2*TS);
