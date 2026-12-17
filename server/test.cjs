@@ -22,8 +22,9 @@ async function call(op,body,ok=true){
  for(let i=0;i<6;i++){
   const key=crypto.randomUUID().replaceAll('-','').repeat(2);
   const {id}=await call('profile',{key,alias:'Prueba'+i,country:i===1?'IT':'ES'});
-  const st=i===4?today:stages[0],ms=76000+i*2000;
-  const opts={key,stage:st.id,mode:i===5?'Arcade':i===3?'Pro':'Sport',car:i===1?'furia':'trueno'};
+  // el piloto 2 corre un tramo 2 de rally con un coche nuevo
+  const st=i===4?today:i===2?stages.find(s=>s.id==='fin2'):stages[0],ms=76000+i*2000;
+  const opts={key,stage:st.id,mode:i===5?'Arcade':i===3?'Pro':'Sport',car:i===1?'furia':i===2?'granizo':'trueno'};
   const {ticket}=await call('start',opts);
   drivers.push({id,opts,run:{...opts,ticket,ms,sp:[Math.round(ms/3),Math.round(2*ms/3)],trace:trace(st,ms)}})
  }
@@ -40,8 +41,9 @@ async function call(op,body,ok=true){
 
  await call('finish',run,false);
  const board=async args=>(await call('board',{...opts,car:'',...args})).rows;
- assert.equal((await board({})).length,3);assert.equal((await board({mode:'Pro'})).length,1);assert.equal((await board({mode:'Arcade'})).length,1);
- assert.equal((await board({country:'ES'})).length,2);assert.equal((await board({car:'trueno'})).length,2);
+ assert.equal((await board({})).length,2);assert.equal((await board({mode:'Pro'})).length,1);assert.equal((await board({mode:'Arcade'})).length,1);
+ assert.equal((await board({country:'ES'})).length,1);assert.equal((await board({car:'trueno'})).length,1);
+ assert.equal((await board({stage:'fin2',mode:'Sport'})).length,1);
  assert.equal((await board({stage:'league'}))[0].points,1000);
  assert.equal((await board({friends:[drivers[1].id]})).length,2);
  assert.equal((await board({stage:today.id})).length,1);
