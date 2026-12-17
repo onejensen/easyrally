@@ -8,11 +8,22 @@ const reply=(data,status=200)=>Response.json(data,{headers:cors,status});
 const bad=(msg='Datos no válidos')=>reply({error:msg},400);
 const country=c=>typeof c==='string'&&/^[A-Z]{2}$/.test(c);
 const code=id=>typeof id==='string'&&/^[A-F0-9]{12}$/.test(id);
+// Límite por conexión. Sin el binding (p. ej. otro entorno) no se limita.
+const WRITES=['profile','report','remove'];
+async function overLimit(req,env){
+ if(!env.API_LIMIT)return false;
+ let key=req.headers.get('CF-Connecting-IP')||'local';
+ if(env.DEV_TOOLS==='1')key+='|'+(req.headers.get('X-Test-Client')||'');
+ const op=new URL(req.url).pathname.split('/').pop();
+ if(WRITES.includes(op)&&env.WRITE_LIMIT&&!(await env.WRITE_LIMIT.limit({key})).success)return true;
+ return !(await env.API_LIMIT.limit({key})).success
+}
 export default {
  async fetch(req,env){
   if(req.method==='OPTIONS')return new Response(null,{headers:cors});
   if(req.method!=='POST'||!req.headers.get('Content-Type')?.startsWith('application/json'))return bad();
   if(Number(req.headers.get('Content-Length'))>320000)return bad();
+  if(await overLimit(req,env))return reply({error:'Demasiadas peticiones. Espera un momento.'},429);
   if(new URL(req.url).pathname==='/api/v1/country')return reply({country:req.cf?.country||null});
   return env.RANKS.getByName('rally-v1').fetch(req)
  }

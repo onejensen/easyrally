@@ -126,6 +126,12 @@ const blocks={
   assert.equal(league.mine.stages,1,'la fila del mes actual sigue');
   assert.equal((await call('board',{stage:today,mode:'Sport',car:'',country:'',friends:null,key:kb})).mine.ms,91000,'el reto de hoy sigue');
  },
+ async limite(){
+  for(let i=0;i<10;i++)await call('profile',{key:key(),alias:'Limite'+i,country:'ES'},true,'rl1');
+  const r=await call('profile',{key:key(),alias:'Limite10',country:'ES'},429,'rl1');
+  assert.equal(r.error,'Demasiadas peticiones. Espera un momento.');
+  await call('board',{stage:'fin',mode:'Sport',car:'',country:'',friends:null},true,'rl2');
+ },
  async filtro(){
   const r=await call('profile',{key:key(),alias:'Cabron_9',country:'ES'},false);
   assert.equal(r.error,'Ese apodo no está permitido. Elige otro.');
