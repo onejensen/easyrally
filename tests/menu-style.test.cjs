@@ -1,0 +1,17 @@
+// Estilo del menú «folleto de los 70»: paleta, contraste y nada del estilo afilado
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
+const html=fs.readFileSync(__dirname+'/../index.html','utf8'),css=html.slice(html.indexOf('<style>')+7,html.indexOf('</style>'));
+const rules=[...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m=>({sel:m[1].trim(),body:m[2]}));
+const BAD=[[/clip-path\s*:\s*polygon/,'esquina cortada'],[/skewX/,'inclinado'],[/\b(Racing|Chakra)\b/,'letra vieja'],[/repeating-linear-gradient/,'rayas'],[/linear-gradient\(\s*(?!0deg|90deg|180deg)\d+deg/,'franja diagonal']];
+// keys: 'x' = el selector contiene x; 'x$' = algún selector de la lista es exactamente x
+const hits=(sel,keys)=>sel.split(',').map(s=>s.trim()).some(s=>keys.some(k=>k.endsWith('$')?s===k.slice(0,-1):s.includes(k)));
+const dirty=keys=>rules.filter(r=>hits(r.sel,keys)).flatMap(r=>BAD.filter(([re])=>re.test(r.body)).map(([,w])=>r.sel+' → '+w));
+const root=Object.fromEntries([...(css.match(/:root\{([^}]*)\}/)||['',''])[1].matchAll(/--([\w]+)\s*:\s*(#[0-9a-fA-F]{6})/g)].map(m=>[m[1],m[2].toLowerCase()]));
+const L=h=>{const c=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.03928?v/12.92:((v+.055)/1.055)**2.4);return .2126*c[0]+.7152*c[1]+.0722*c[2]};
+const ratio=(a,b)=>{const x=L(root[a]),y=L(root[b]);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
+test('paleta en :root',()=>{for(const k of ['paper','tile','edge','pill','ink','ink2','mute','acc','accD','onAcc','mus','teal','tealD','gold','silver','bronze','novBg','nov','medBg','med','expBg','exp','lockBg','lockInk'])assert.match(root[k]||'',/^#[0-9a-f]{6}$/,k)});
+test('contraste de los textos',()=>{for(const [a,b] of [['ink','paper'],['ink2','paper'],['mute','paper'],['mute','tile'],['mute','pill'],['ink','tile'],['ink2','pill'],['nov','novBg'],['med','medBg'],['exp','expBg'],['lockInk','lockBg'],['onAcc','teal']])assert.ok(ratio(a,b)>=4.5,a+' sobre '+b+': '+ratio(a,b).toFixed(2));
+ assert.ok(ratio('onAcc','acc')>=3,'botón de acento')});
+test('inicio y mejores tiempos sin estilo afilado',()=>assert.deepEqual(dirty(['#menu$','#menu .card','#home','.hero','.hub','.bar','.launch','#menu .go','#today','#hiscore','#hs','.hsStage','.hsTimer']),[]));
+test('foco naranja',()=>{const r=rules.find(r=>/(^|,)\s*\.gpf\b/.test(r.sel));assert.ok(r,'falta regla .gpf');assert.match(r.body,/var\(--acc\)/)});
+test('inicio sin foto y con franjas',()=>{assert.doesNotMatch(css,/url\(og\.jpg\)/);const h=html.slice(html.indexOf('id="home"'),html.indexOf('class="hubBody"'));assert.match(h,/class="stripes"/)});
