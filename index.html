@@ -1331,10 +1331,11 @@ shadow.geometry.rotateX(-Math.PI/2);shG.add(shadow);
 const puffTex=[1,2,3].map(sd=>{const r=tRng(sd*71);return canvasTex(128,128,g=>{for(let k=0;k<11;k++){const a=r()*6.28,d=r()*26,x=64+Math.cos(a)*d,y=64+Math.sin(a)*d,R=22+r()*20,l=225+(64-y)*.5|0;
   const gr=g.createRadialGradient(x,y,0,x,y,R);gr.addColorStop(0,`rgba(${l},${l},${l},.55)`);gr.addColorStop(.6,`rgba(${l},${l},${l},.22)`);gr.addColorStop(1,`rgba(${l},${l},${l},0)`);g.fillStyle=gr;g.fillRect(0,0,128,128)}})});
 const sparkTex=canvasTex(32,32,g=>{const r=g.createRadialGradient(16,16,0,16,16,16);r.addColorStop(0,'rgba(255,255,240,1)');r.addColorStop(.3,'rgba(255,220,140,.8)');r.addColorStop(1,'rgba(255,150,40,0)');g.fillStyle=r;g.fillRect(0,0,32,32)});
-const dust=[];for(let i=0;i<(COARSE?260:380);i++){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:puffTex[i%3],color:0xd9bd8a,transparent:true,depthWrite:false,opacity:0}));s.visible=false;scene.add(s);dust.push({s,life:0,vx:0,vy:0,vz:0,rs:0,g:0,drag:0,add:false})}
+const dust=[];for(let i=0;i<(COARSE?320:560);i++){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:puffTex[i%3],color:0xd9bd8a,transparent:true,depthWrite:false,opacity:0}));s.visible=false;scene.add(s);dust.push({s,life:0,vx:0,vy:0,vz:0,rs:0,g:0,drag:0,add:false,w:0})}
+const WIND={x:0,z:0}; // viento del tramo: arrastra las nubes de polvo
 let dustI=0;
 const NOPUFF={s:{material:{color:new THREE.Color(),rotation:0,map:null}},rs:0,add:false};
-function puff(x,y,z,vx,vz,size,col,dec=.75,vy=.8+rnd(),op=.55,drag=1.2){if(PQ<1&&Math.random()>PQ)return NOPUFF;const d=dust[dustI++%dust.length];d.s.visible=true;d.s.position.set(x,y,z);d.life=1;d.size=size;d.dec=dec;d.op=op;d.drag=drag;d.g=0;
+function puff(x,y,z,vx,vz,size,col,dec=.75,vy=.8+rnd(),op=.55,drag=1.2){if(PQ<1&&Math.random()>PQ)return NOPUFF;const d=dust[dustI++%dust.length];d.s.visible=true;d.s.position.set(x,y,z);d.life=1;d.size=size;d.dec=dec;d.op=op;d.drag=drag;d.g=0;d.w=0;
  d.vx=vx*.25+(rnd()-.5)*1.5;d.vy=vy;d.vz=vz*.25+(rnd()-.5)*1.5;d.rs=(rnd()-.5)*1.2;const m=d.s.material;m.color.setHex(col);m.rotation=rnd()*6.28;
  if(d.add){d.add=false;m.map=puffTex[dustI%3];m.blending=THREE.NormalBlending}return d}
 // chispas: misma reserva, mezcla aditiva, caen con gravedad
@@ -1367,7 +1368,7 @@ function landFx(imp){const n=Math.min(14,imp*1.4|0),gy=S.y,col=S.road?SUR.dust:S
  else for(let k=0;k<n;k++){const a=k/n*6.28;puff(S.x+Math.sin(a)*1.4,gy+.3,S.z+Math.cos(a)*1.6,Math.sin(a)*24+S.vx,Math.cos(a)*24+S.vz,2.6+rnd()*1.4,col,.6,.6+rnd(),.5,1.6)}}
 function updDust(dt){for(const d of dust){if(d.life<=0)continue;d.life-=dt*d.dec;if(d.life<=0){d.s.visible=false;continue}
  const f=Math.max(0,1-d.drag*dt);d.vx*=f;d.vz*=f;d.vy=d.vy*f-d.g*dt;
- d.s.position.x+=d.vx*dt;d.s.position.y+=d.vy*dt;d.s.position.z+=d.vz*dt;const a=1-d.life,e=1-(1-a)*(1-a),sc=d.add?d.size*d.life:d.size*(.55+1.15*e);d.s.scale.set(sc,sc,1);
+ d.s.position.x+=(d.vx+WIND.x*d.w)*dt;d.s.position.y+=d.vy*dt;d.s.position.z+=(d.vz+WIND.z*d.w)*dt;const a=1-d.life,e=1-(1-a)*(1-a),sc=d.add?d.size*d.life:d.size*(.55+1.15*e);d.s.scale.set(sc,sc,1);
  d.s.material.rotation+=d.rs*dt;const cd=d.add?9:d.s.position.distanceTo(camera.position);
  d.s.material.opacity=d.op*Math.min(1,a/(d.dec*.1))*Math.pow(d.life,.8)*clamp((cd-2.5)/5,0,1)}} // aparece en 0,1 s; se desvanece al pasar junto a la cámara
 // escape: humo y petardeo
@@ -1391,16 +1392,46 @@ function updDebris(dt){let any=false;for(let k=0;k<DB;k++){const d=db[k];if(d.li
  _d.position.set(d.x,d.y,d.z);_d.rotation.set(d.r,d.r*.7,0);const sc=d.s*Math.min(1,d.life*3);_d.scale.set(sc,sc*.8,sc);_d.updateMatrix();dbM.setMatrixAt(k,_d.matrix);any=true}
  if(any)dbM.instanceMatrix.needsUpdate=true}
 function clearDebris(){for(const d of db)d.life=0}
+// briznas de hierba: hojas finas que salen despedidas, revolotean al caer y se quedan en el suelo
+const BL=COARSE?220:380,blM=new THREE.InstancedMesh((()=>{const g=new THREE.PlaneGeometry(.07,.4,1,2),p=g.attributes.position;for(let k=0;k<p.count;k++){const y=p.getY(k);p.setX(k,p.getX(k)*(.5-y)*1.6);p.setZ(k,y*y*.6)}g.computeVertexNormals();return g})(),std(0xffffff,{side:THREE.DoubleSide}),BL);
+blM.instanceMatrix.setUsage(THREE.DynamicDrawUsage);blM.frustumCulled=false;scene.add(blM);
+const bl=Array.from({length:BL},()=>({life:0,x:0,y:0,z:0,vx:0,vy:0,vz:0,a:0,b:0,c:0,wa:0,wb:0,gy:0,s:1}));let blI=0;
+{_d.scale.set(0,0,0);_d.updateMatrix();for(let k=0;k<BL;k++){blM.setMatrixAt(k,_d.matrix);blM.setColorAt(k,_c.setHex(0x6fae4a))}}
+function blade(x,y,z,vx,vy,vz,col,gy){if(PQ<1&&Math.random()>PQ)return;const k=blI;blI=(blI+1)%BL;const d=bl[k];Object.assign(d,{life:1,x,y,z,vx,vy,vz,gy,a:rnd()*6,b:rnd()*6,c:rnd()*6,wa:(rnd()-.5)*14,wb:(rnd()-.5)*10,s:.7+rnd()*.6});
+ blM.setColorAt(k,_c.setHex(col).multiplyScalar(.8+rnd()*.35));blM.instanceColor.needsUpdate=true}
+function updBlades(dt){let any=false;for(let k=0;k<BL;k++){const d=bl[k];if(d.life<=0){if(d.s){d.s=0;_d.scale.set(0,0,0);_d.updateMatrix();blM.setMatrixAt(k,_d.matrix);any=true}continue}
+ d.life-=dt*.42;const air=d.y>d.gy+.01;
+ if(air){const f=Math.max(0,1-2.4*dt);d.vx*=f;d.vz*=f;d.vy=d.vy*Math.max(0,1-1.2*dt)-6.5*dt;d.x+=d.vx*dt;d.y+=d.vy*dt;d.z+=d.vz*dt;d.a+=d.wa*dt;d.b+=d.wb*dt;if(d.y<d.gy){d.y=d.gy;d.a=Math.PI/2;d.c=0}}
+ _d.position.set(d.x,d.y,d.z);_d.rotation.set(d.a,d.b,d.c);const sc=d.s*Math.min(1,d.life*4);_d.scale.set(sc,sc,sc);_d.updateMatrix();blM.setMatrixAt(k,_d.matrix);any=true}
+ if(any)blM.instanceMatrix.needsUpdate=true}
+function clearBlades(){for(const d of bl)d.life=0}
+// ondas que se abren en el charco al pisarlo
+const RIP=[];for(let k=0;k<12;k++){const g=new THREE.RingGeometry(.52,.6,28);g.rotateX(-Math.PI/2);const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,depthWrite:false}));m.visible=false;scene.add(m);RIP.push({m,t:1})}
+let ripI=0;
+function ripple(x,y,z,size){const r=RIP[ripI++%RIP.length];r.t=0;r.size=size;r.m.position.set(x,y+.035,z);r.m.visible=true}
+function updRipples(dt){for(const r of RIP){if(r.t>=1)continue;r.t=Math.min(1,r.t+dt*1.25);const e=1-(1-r.t)**2,s=r.size*(.4+2.4*e);r.m.scale.set(s,1,s*1.25);r.m.material.opacity=.45*(1-r.t);if(r.t>=1)r.m.visible=false}}
+// chapoteo: ruido filtrado que baja de agudo a grave
+let splB=null;
+function splashSnd(v){if(!ac||FINV)return;if(!splB){splB=ac.createBuffer(1,ac.sampleRate*.6|0,ac.sampleRate);const d=splB.getChannelData(0);for(let k=0;k<d.length;k++)d[k]=(Math.random()*2-1)*Math.pow(1-k/d.length,2)}
+ const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain(),t0=ac.currentTime;s.buffer=splB;f.type='bandpass';f.Q.value=.9;f.frequency.setValueAtTime(2600,t0);f.frequency.exponentialRampToValueAtTime(500,t0+.45);
+ g.gain.setValueAtTime(Math.min(.9,.25+v*.7),t0);g.gain.exponentialRampToValueAtTime(.001,t0+.55);s.connect(f);f.connect(g);g.connect(carFx||sfxBus);s.start(t0);s.stop(t0+.6)}
+// salpicadura al pisar un charco: abanico de agua a los lados, gotas y ondas; en el barro, agua marrón y el coche se mancha
+function splash(x,y,z,spd,mud,rx,rz,fx,fz,big){const k=clamp(spd/30,0,1),wc=mud?0x9c7c58:0xf2f9fd,dc=mud?[0x5a3e24,0x8a6a48,0xa48460]:[0xd8eef8,0xffffff,0xb4d6e8];
+ for(let n=0,N=(big?4:1)+k*5|0;n<N;n++){const sd=rnd()<.5?-1:1,o=2.5+rnd()*4+k*6,d=puff(x+rx*sd*.35,y+.2,z+rz*sd*.35,(rx*sd*o+fx*spd*.25)*4,(rz*sd*o+fz*spd*.25)*4,.55+rnd()*.5+k*.9,wc,1.8+rnd()*.4,4+rnd()*3+k*4,mud?.7:.75,1.5);d.g=12}
+ for(let n=0,N=(big?22:5)+k*40|0;n<N;n++){const sd=rnd()<.5?-1:1,o=2+rnd()*5+k*5;chip(x,y+.33,z,rx*sd*o+fx*spd*(.2+rnd()*.4),4+rnd()*5+k*5,rz*sd*o+fz*spd*(.2+rnd()*.4),.05+rnd()*.07,dc[rnd()*dc.length|0])}
+ if(big){ripple(x,y,z,.7+k*.6);splashSnd(k);if(mud)dirt=Math.min(dirtMax,dirt+.02+k*.03);else dirt=Math.max(0,dirt-.01)}}
 
-// marcas de derrape
-const SK=900,skPos=new Float32Array(SK*18),skG=new THREE.BufferGeometry();skG.setAttribute('position',new THREE.BufferAttribute(skPos,3));
-const skMat=new THREE.MeshBasicMaterial({color:0x6b4a2a,transparent:true,opacity:.35,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2});
-const skM=new THREE.Mesh(skG,skMat);skM.frustumCulled=false;scene.add(skM);
-let skI=0;const skLast=[null,null];
-function skid(w,x,z,y,nx,nz,on){if(!on){skLast[w]=null;return}const hw=.17;const p=[x-nx*hw,y,z-nz*hw,x+nx*hw,y,z+nz*hw];
- const l=skLast[w];skLast[w]=p;if(!l)return;const o=(skI++%SK)*18,v=[...l.slice(0,3),...l.slice(3),...p.slice(0,3),...l.slice(3),...p.slice(3),...p.slice(0,3)];
- for(let k=0;k<18;k++)skPos[o+k]=v[k];skG.attributes.position.needsUpdate=true;skG.setDrawRange(0,Math.min(skI,SK)*6)}
-function clearSkids(){skI=0;skG.setDrawRange(0,0);skLast[0]=skLast[1]=null}
+// marcas en el suelo: derrapes en el firme y hierba aplastada fuera de él (cintas de triángulos en un búfer circular)
+function makeTrail(SK,col,op,hw){const pos=new Float32Array(SK*18),g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));
+ const mat=new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:op,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2});
+ const m=new THREE.Mesh(g,mat);m.frustumCulled=false;scene.add(m);let n=0;const last=[null,null];
+ return {mat,add(w,x,z,y,nx,nz,on){if(!on){last[w]=null;return}const p=[x-nx*hw,y,z-nz*hw,x+nx*hw,y,z+nz*hw];
+   const l=last[w];last[w]=p;if(!l)return;const o=(n++%SK)*18,v=[...l.slice(0,3),...l.slice(3),...p.slice(0,3),...l.slice(3),...p.slice(3),...p.slice(0,3)];
+   for(let k=0;k<18;k++)pos[o+k]=v[k];g.attributes.position.needsUpdate=true;g.setDrawRange(0,Math.min(n,SK)*6)},
+  clear(){n=0;g.setDrawRange(0,0);last[0]=last[1]=null}}}
+const skT=makeTrail(900,0x6b4a2a,.35,.17),skMat=skT.mat,grT=makeTrail(COARSE?500:900,0x3f6a2a,.4,.2);
+const skid=(...a)=>skT.add(...a),grassTrack=(...a)=>grT.add(...a);
+function clearSkids(){skT.clear();grT.clear()}
 
 // ---------- construcción del tramo ----------
 let world=null,clouds=null,fans=[];
@@ -1429,6 +1460,19 @@ const mapC=$('map'),mctx=mapC.getContext('2d'),mapBg=document.createElement('can
 let mx=x=>x,mz=z=>z;
 const _o=new THREE.Object3D(),gnd=m=>(m.userData.gnd=true,m);
 const hn=(x,z)=>{const v=Math.sin(x*12.9898+z*78.233)*43758.5453;return v-Math.floor(v)};
+// charcos sobre el firme: muchos en el barro, alguno en grava y asfalto. Semilla propia para no mover árboles ni rocas
+const PUD=[],PUDK={barro:3,grava:.9,arena:.35,roja:.3,asfalto:.35,nieve:0};
+function buildPuddles(){PUD.length=0;const dens=STG.puddles??PUDK[STG.surf]??0;if(!dens)return;const r=tRng(STG.seed^0x5c11),mud=STG.surf==='barro';
+ const P=[],R=[];const ell=(arr,cx,cz,i,tx,tz,ax,az,dy)=>{const n=18;for(let k=0;k<n;k++){const a0=k/n*6.2832,a1=(k+1)/n*6.2832;
+   const pt=a=>{const u=Math.cos(a)*ax*(1+.12*Math.sin(a*3+cx)),v=Math.sin(a)*az*(1+.1*Math.cos(a*2+cz)),x=cx+tz*u+tx*v,z=cz-tx*u+tz*v;return [x,roadY(x,z,i)+dy,z]};
+   arr.push(cx,roadY(cx,cz,i)+dy,cz,...pt(a1),...pt(a0))}};
+ for(let d=START*SEG+20;d<FIN*SEG-20;d+=100/dens*(.4+r()*1.2)){const i=Math.round(d/SEG);if(i<1||i>=N-1)continue;const tx=TX[i],tz=TZ[i];
+  const lane=r()<.75?(r()<.5?-1:1)*W*.23:(r()-.5)*W*.3,cx=PX[i]+tz*lane,cz=PZ[i]-tx*lane,ax=.7+r()*.9+(mud?.3:0),az=1.4+r()*2.4;
+  ell(P,cx,cz,i,tx,tz,ax,az,.03);ell(R,cx,cz,i,tx,tz,ax+.35,az+.45,.022);PUD.push({x:cx,z:cz,i,tx,tz,ax,az,y:roadY(cx,cz,i)+.03,hit:0})}
+ if(!P.length)return;
+ const mk=(arr,mat)=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(arr,3));g.computeVertexNormals();const m=new THREE.Mesh(g,mat);m.renderOrder=-2;world.add(m)};
+ mk(R,new THREE.MeshBasicMaterial({color:mud?0x3b2a18:0x3a3128,transparent:true,opacity:.32,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}));
+ mk(P,new THREE.MeshStandardMaterial({color:mud?0x3e2e1c:0x3c4a56,roughness:.04,metalness:.25,envMap:envRT&&envRT.texture,envMapIntensity:mud?.45:.6,transparent:true,opacity:mud?.92:.86,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3}))}
 function buildStage(k){
  STG=STAGES[k];SUR=SURF[STG.surf];W=STG.W;WL=STG.water!=null?STG.water:-1e9;
  if(world){scene.remove(world);disposeTree(world)}
@@ -1481,6 +1525,7 @@ function buildStage(k){
  setSky(STG.sky[0],STG.sky[1]);setWeather(STG.surf);scene.fog.near=STG.fog[0];scene.fog.far=STG.fog[1];
  SUN.k=clamp((STG.sun[1]-.6)/.2,0,1);sunCore.visible=sunHalo.visible=SUN.k>0;sunL.color.setHex(STG.sun[0]);sunL.intensity=STG.sun[1]*1.04;hemi.intensity=.41;updEnv(STG.ground[1]);hemi.color.setHex(STG.hemi[0]);hemi.groundColor.setHex(STG.hemi[1]);
  DUST.setHex(SUR.dirt);dirtMax=SUR.dirtK>1?.3:.22;skMat.color.setHex(SUR.skid);skMat.opacity=SUR.skidO;
+ {const a=STG.seed*.37,v=.8+(STG.seed%7)*.25;WIND.x=Math.cos(a)*v;WIND.z=Math.sin(a)*v;grT.mat.color.setHex(STG.tuft[0]).multiplyScalar(STG.deco==='snowbanks'?.82:.6);grT.mat.opacity=STG.deco==='snowbanks'?.3:.42}
  const cA=new THREE.Color(STG.ground[0]),cB=new THREE.Color(STG.ground[1]),cW=new THREE.Color(0xf4f8fb),cSa=new THREE.Color(0xe2d3a0),cSh=new THREE.Color(SUR.sh),cT=new THREE.Color(),cU=new THREE.Color();
  const tCol=(x,z,h,out)=>{out.copy(cA).lerp(cB,.5+.5*Math.sin(x*.03+Math.cos(z*.025)*2)*Math.cos(z*.02));
   if(STG.snow&&STG.snowH>-50&&h>STG.snowH)out.lerp(cW,clamp((h-STG.snowH)/6,0,1));
@@ -1494,6 +1539,7 @@ function buildStage(k){
    if(i<N-1){const a=i*2;idx.push(a,a+1,a+2,a+1,a+3,a+2)}}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.setAttribute('color',new THREE.BufferAttribute(rc,3));g.setIndex(idx);g.computeVertexNormals();
   world.add(gnd(new THREE.Mesh(g,new THREE.MeshLambertMaterial({map:roadTex,vertexColors:true,side:THREE.DoubleSide}))))}
+ buildPuddles();
  // arcenes y taludes que unen la carretera con el terreno
  {const OFF=[0,SH,SH+BANK*.2,SH+BANK*.45,SH+BANK*.72,SH+BANK],NO=OFF.length;
   const pos=new Float32Array(N*2*NO*3),col=new Float32Array(N*2*NO*3),idx=[];
@@ -1775,7 +1821,7 @@ function buildStage(k){
   for(let u=0;u<2;u++)for(let v=0;v<2;v++){g.fillStyle=(u+v)%2?'#fff':'#1d2a3a';g.fillRect(mx(PX[FIN])-7+u*7,mz(PZ[FIN])-7+v*7,7,7)}}
  world.traverse(o=>{if(!o.isMesh||o.userData.ns)return;if(o.userData.gnd){o.receiveShadow=true;return}if(o.material&&o.material.fog===false)return;o.castShadow=true});
  PARS[STG.id]=profile(CUR.subarray(START-Math.round(12/SEG),FIN+1),SEG,STG.surf,W);
- clearSkids();clearDebris();called.clear();state='menu';place(START-Math.round(12/SEG));S.prog=S.idx;cam.init=false}
+ clearSkids();clearDebris();clearBlades();called.clear();state='menu';place(START-Math.round(12/SEG));S.prog=S.idx;cam.init=false}
 
 // ---------- estado ----------
 const TS=1.5; // escala de tiempo arcade: el mundo va un 50% más rápido de lo que marca el velocímetro
@@ -1832,7 +1878,7 @@ function place(i){
  S.rearSlip=S.load=S.lift=S.spring=S.springV=S.thrA=S.brkA=S.bP=S.ax=S.al=0;
  S.vf=S.vl=S.beta=S.slip=S.hag=S.peak=S.grade=S.lat=0;
  S.gyP=null;S.fly=S.wet=false;S.road=true;
- i=clamp(i,0,N-1);S.x=PX[i];S.z=PZ[i];S.y=RY[i];S.vy=0;S.air=false;S.th=ANG[i];S.vx=S.vz=S.w=S.st=0;S.drift=false;S.ad=S.adX=S.fX=false;S.hitT=0;S.dd=0;S.dB=S.aW=0;S.bS=0;S.xT=null;S.rec=0;S.yP=0;S.vaR=null;S.drP=S.wasF=false;S.vaP=null;S.idx=i;skLast[0]=skLast[1]=null}
+ i=clamp(i,0,N-1);S.x=PX[i];S.z=PZ[i];S.y=RY[i];S.vy=0;S.air=false;S.th=ANG[i];S.vx=S.vz=S.w=S.st=0;S.drift=false;S.ad=S.adX=S.fX=false;S.hitT=0;S.dd=0;S.dB=S.aW=0;S.bS=0;S.xT=null;S.rec=0;S.yP=0;S.vaR=null;S.drP=S.wasF=false;S.vaP=null;S.idx=i;for(const w of [0,1]){skid(w,0,0,0,0,0,false);grassTrack(w,0,0,0,0,0,false)}}
 function nearest(){let best=1e12,bi=S.idx;
  for(let k=-50;k<=50;k++){const i=S.idx+k;if(i<0||i>=N)continue;const d=(S.x-PX[i])**2+(S.z-PZ[i])**2;if(d<best){best=d;bi=i}}
  if(best>(W/2+4)**2){for(let i=0;i<N;i+=2){const d=(S.x-PX[i])**2+(S.z-PZ[i])**2;if(d<best){best=d;bi=i}}
@@ -2877,8 +2923,16 @@ function frame(now){requestAnimationFrame(frame);let dt=Math.min(.05,(now-last)/
   const water=WL>-1e8&&h<WL,road=Math.abs((x-PX[i])*TZ[i]-(z-PZ[i])*TX[i])<W/2+.3;
   const surface=water?'agua':road?STG.surf:STG.deco==='snowbanks'?'nieve':'campo';
   const snow=surface==='nieve',mud=surface==='barro',side=s*(2+speedK*5);
-  skid(wi,x,z,h+.05,rx,rz,!water&&(drifting||hbOn));
+  skid(wi,x,z,h+.05,rx,rz,!water&&road&&(drifting||hbOn));
+  const grass=surface==='campo'||surface==='nieve'&&!road;
+  grassTrack(wi,x,z,h+.04,rx,rz,!S.fly&&!water&&!road&&spd>2);
   if(S.fly)continue;
+  if(surface==='campo'){const n=(spd/22+dI*1.6+(spin?1.2:0))*dt*60*1.3;
+   for(let c=n;c>0;c--)if(rnd()<c){const b=2+rnd()*4+(spin?3:0),sd=(rnd()-.5)*3+side*.3;
+    blade(x,h+.15,z,S.vx*TS*.4-fx*b+rx*sd,1.5+rnd()*3+dI*2,S.vz*TS*.4-fz*b+rz*sd,STG.tuft[rnd()*STG.tuft.length|0],h+.03)}
+   
+   if((dI>.3||spin)&&rnd()<(.2+.4*dI)*dt*60)puff(x,h+.35,z,-S.vx,-S.vz,1.6+dI,new THREE.Color(STG.tuft[0]).lerp(_wC.setHex(0x8a7350),.7).getHex(),.9,.6+rnd()*.4,.32);
+   _wC.setHex(0xffffff)}
   if(water)spraying=true;
   if(water||snow){
    if(spd>1&&rnd()<dt*60*(.12+speedK*.7+dI*.3)){
@@ -2886,27 +2940,36 @@ function frame(now){requestAnimationFrame(frame);let dt=Math.min(.05,(now-last)/
      (water?1:1.6)+speedK*1.6,water?0xd4efff:0xffffff,water?2.5:.85,water?2+speedK*4:1+speedK,.65);
     if(water)spray.g=14;
    }
-  }else if(!mud&&(dI>.08||(!road&&spd>6)||(road&&spd>18&&surface!=='asfalto'))&&rnd()<(.35+.55*dI)*dt*60)
+  }else if(!mud&&surface!=='campo'&&(dI>.08||(!road&&spd>6)||(road&&spd>18&&surface!=='asfalto'))&&rnd()<(.35+.55*dI)*dt*60)
    puff(x,h+.4,z,-S.vx,-S.vz,2.2+dI,road?SUR.dust:STG.tuft[0]);
   if(surface==='asfalto'&&(drifting||spin||hbOn)&&rnd()<.6*dt*60)puff(x,h+.4,z,-S.vx,-S.vz,2.6,0xeeeeee,.6);
-  const ch=CHIPS[surface]||{c:[STG.tuft[0],STG.tuft[1]||STG.tuft[0],0x6b4a2a],n:1.2,s:[.05,.12]};
-  const k=Math.max(dI,spin?.9:0,hbOn?.7:0,water||mud?speedK:spd>14?.12+spd/260:0)*ch.n;
+  // cola de gallo: al acelerar fuerte en firme suelto, las ruedas lanzan tierra y grava hacia atrás y arriba
+  if(road&&SUR.dustK>0&&S.thrA>.55&&spd>3&&spd<34&&rnd()<(.35+S.thrA*.4)*dt*60){const d=puff(x,h+.25,z,-fx*(30+spd*.6)+S.vx*2,-fz*(30+spd*.6)+S.vz*2,.9+rnd()*.7+speedK,SUR.dust,1.35,2.2+rnd()*2.8,.55,2.4);d.s.material.color.multiplyScalar(.88+rnd()*.2)}
+  const ch=CHIPS[surface]||{c:[0x5a4028,0x4a3520,STG.tuft[0],0x6b4a2a],n:1.2,s:[.05,.12]};
+  const k=Math.max(dI,spin?.9:0,hbOn?.7:0,road&&SUR.dustK>0&&S.thrA>.55&&spd<34?.45*S.thrA:0,water||mud?speedK:spd>14?.12+spd/260:0)*ch.n;
   for(let n=k*dt*60*1.4;n>0;n--)if(rnd()<n){
    const b=3+rnd()*4+(spin?4:0),sd=(rnd()-.5)*3-S.vl*.25+(water||snow?side:0);
    chip(x,(water?WL:h)+.3,z,S.vx*TS*.45-fx*b+rx*sd,(2+rnd()*3.5)*(mud?.65:water?1.4:1),
     S.vz*TS*.45-fz*b+rz*sd,ch.s[0]+rnd()*(ch.s[1]-ch.s[0]),ch.c[rnd()*ch.c.length|0]);
   }
  }
- // estela de polvo de rally: nubes grandes y lentas que se quedan flotando detrás (o nieve en polvo)
+ // frenada fuerte en firme suelto: polvo que sale de las ruedas delanteras
+ if(!S.fly&&S.road&&SUR.dustK>0&&(S.brkA||0)>.5&&spd>10&&rnd()<.5*dt*60)for(const s of [-1,1]){const x=S.x+rx*s*.95+fx*1.3,z=S.z+rz*s*.95+fz*1.3;puff(x,gy+.35,z,S.vx*3,S.vz*3,1.3+speedK,SUR.dust,1.1,.5+rnd()*.5,.45)}
+ // charcos: cada rueda que entra en uno levanta una salpicadura; mientras sigue dentro, agua continua
+ if(PUD.length&&!S.fly){for(const p of PUD){if(Math.abs(p.i-i)>8)continue;let inN=0;
+  for(let w=0;w<4;w++){const sx=w&1?1:-1,sz=w<2?1.3:-1.3,x=S.x+rx*sx*.95+fx*sz,z=S.z+rz*sx*.95+fz*sz,dx=x-p.x,dz=z-p.z,v=dx*p.tx+dz*p.tz,u=dx*p.tz-dz*p.tx;
+   const inside=(u/p.ax)**2+(v/p.az)**2<1,bit=1<<w;if(inside){inN++;if(!(p.hit&bit)&&spd>2)splash(x,p.y,z,spd,STG.surf==='barro',rx*sx,rz*sx,fx,fz,true);else if(spd>4&&rnd()<.35*dt*60)splash(x,p.y,z,spd*.6,STG.surf==='barro',rx*sx,rz*sx,fx,fz,false);p.hit|=bit}else p.hit&=~bit}
+  if(inN)spraying=true}}
+ // estela de polvo de rally: nubes grandes y lentas que se quedan flotando detrás (o nieve en polvo), arrastradas por el viento
  if(!S.fly&&!S.wet&&!spraying&&spd>12&&state!=='menu'&&(S.road?SUR.dustK:STG.deco==='snowbanks'?1:0)&&rnd()<spd/55*dt*60*.3){const k=S.road?SUR.dustK:1;
-  const d=puff(S.x-fx*2.6+(rnd()-.5)*1.6,gy+.7+rnd()*.4,S.z-fz*2.6+(rnd()-.5)*1.6,S.vx*3.3,S.vz*3.3,3.5+spd*.08,dcol,.34,.3+rnd()*.5,.5*k,1.6);d.rs*=.4;d.s.material.color.lerp(_wC,.35)}
+  const low=rnd()<.35,d=puff(S.x-fx*2.6+(rnd()-.5)*1.8,gy+(low?.35:.7+rnd()*.5),S.z-fz*2.6+(rnd()-.5)*1.8,S.vx*3.3,S.vz*3.3,(low?3:4)+spd*.1,dcol,low?.3:.24,low?.1+rnd()*.2:.3+rnd()*.5,.5*k,1.6);d.rs*=.4;d.w=1;d.s.material.color.lerp(_wC,.2+rnd()*.3).multiplyScalar(.9+rnd()*.15)}
  // escape: humo al acelerar y petardeo al soltar gas a muchas vueltas
  {car.localToWorld(_v.copy(exhL));const thrN=state==='race'?S.thrA||0:Math.max(inp.u,inp.gas,inp.gpU);
   if(rnd()<(.12+thrN*.45)*dt*60)puff(_v.x,_v.y,_v.z,-fx*(3+thrN*4)*4,-fz*(3+thrN*4)*4,.55+thrN*.5,CAR.id==='clasico'?0x6e6e72:0x9a9ca2,1.6,.4+rnd()*.5,.45);
   if(state==='race'&&cam.thr&&!thrN&&spd>16&&rnd()<.55){pop();flame(1)}
   if(exFn>0){if(state!=='menu'||rnd()<.5)puff(_v.x-fx*.5,_v.y+.05,_v.z-fz*.5,-fx*10*exFn+S.vx*.3,-fz*10*exFn+S.vz*.3,.45+exFn*.35,0x4a4a4e,2.2,.5+rnd()*.4,.4);exFn=0}
   cam.thr=thrN}
- updDust(dt);updDebris(dt);updWeather(t);updFans(t);if(clouds)clouds.rotation.y+=dt*.004;
+ updDust(dt);updDebris(dt);updBlades(dt);updRipples(dt);updWeather(t);updFans(t);if(clouds)clouds.rotation.y+=dt*.004;
  // cámara
  const look=Math.atan2(S.vx,S.vz),vfast=spd>3;let target=S.th;if(vfast&&S.vf>0)target=S.th+wrapA(look-S.th)*(CFG.mode==='Arcade'?.35:.35+.27*clamp(Math.abs(S.beta),0,1));
  const snap=!cam.init;if(snap){cam.yaw=target;cam.init=true}cam.yaw+=wrapA(target-cam.yaw)*Math.min(1,dt*3.2*TS);
