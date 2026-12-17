@@ -25,3 +25,7 @@ test('póster montado y enganchado',()=>{assert.match(html,/<script src="poster\
  assert.match(html,/dataset\.back=backdropFor\(state,paused\)/);
  for(const f of ['packaging/web.cjs','packaging/verify.cjs'])assert.match(fs.readFileSync(__dirname+'/../'+f,'utf8'),/'poster\.js'/,f)});
 test('póster quieto con movimiento reducido',()=>assert.match(css,/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[^}]*#poster/));
+// tramos y garaje
+test('tramos y garaje sin estilo afilado',()=>assert.deepEqual(dirty(['#pick','#stList','#carList','.showroom','.tile','.pips','.medal','#garage']),[]));
+test('estudio del garaje en crema y arena',()=>{assert.match(html,/studio\.background=new THREE\.Color\(0xf7eedc\)/);assert.doesNotMatch(html,/0x15283d/);
+ const k=html.indexOf('const edge=new THREE.Mesh'),e=html.slice(k,html.indexOf('\n',k));assert.ok(k>0,'falta el aro del estudio');assert.match(e,/0xeaa93c/)});
