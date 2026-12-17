@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>EasyRally</title>
 <meta name="claude:search" content="EasyRally is a 3D arcade rally racing game played in the browser. Drive a rally car through timed stages on gravel, snow and tarmac, with drifts, pace notes and several cars to choose from. Local and online leaderboards compare stage times.">
-<meta name="description" content="Rally de juguete en el navegador: 12 tramos, un tramo nuevo cada día, medallas y retos para tus amigos. Sin descargas.">
+<meta name="description" content="Rally de juguete en el navegador: 16 rallies y 48 tramos, un tramo nuevo cada día, medallas y retos para tus amigos. Sin descargas.">
 <meta name="theme-color" content="#ff6b4a">
 <meta property="og:type" content="website">
 <meta property="og:title" content="EasyRally · ¿Me ganas en este tramo?">
@@ -510,7 +510,7 @@ img.flag{width:26px;height:19px;border-radius:3px;box-shadow:0 0 0 1px #182f4826
 </div>
 
 <div id="menu">  <div class="card hub" id="home">
-    <div class="hero"><small id="heroTag">RALLY  •  12 TRAMOS</small><h1>Easy<span>Rally</span></h1></div>
+    <div class="hero"><small id="heroTag">RALLY  •  16 PAÍSES</small><h1>Easy<span>Rally</span></h1></div>
     <div class="hubBody">
       <button class="launch go" id="quick"></button>
       <div class="routes">
@@ -2399,7 +2399,7 @@ function finish(){const champLast=!!champ&&champ.times.length+1===champ.list.len
  else{say(ch?(won?'¡Reto superado!':'¡Meta! Casi lo tienes'):m?'¡Meta! Medalla de '+MED_N[m]:'¡Meta! Buen tramo');const {rows,goal}=validSectors(times)?sectorReport(times,best):{rows:'',goal:''};
  const nk=m?m-1:3,nx=nk?`<p class="sub">Siguiente: ${MED_E[nk]} ${MED_N[nk]} en ${fmt(medT(nk))} · te faltan ${secs(tot-medT(nk))}</p>`:'';
   const chl=ch?(won?`<p class="win">¡Reto superado por ${secs(CHAL.t-tot)}!</p>`:`<p class="lose">Te faltan ${secs(tot-CHAL.t)} para ganar el reto (${fmt(CHAL.t)})</p>`):'';
-  $('res').innerHTML=`${m?`<div class="medal" role="img" aria-label="Medalla de ${MED_N[m]}">${MED_E[m]}</div>`:''}<h1>${rec?'¡Récord!':'¡Meta!'}</h1><p class="sub">${STG.daily?'Tramo del día · '+DLBL:STG.name+' · '+STG.sub} · ${CAR.name}</p>${chl}<table class="res">${rows}<tr><td>Total</td><td><b>${fmt(tot)}</b></td></tr><tr><td>Récord del tramo</td><td>${fmt(R.t)} · ${R.car}</td></tr>${!rec&&r?`<tr><td>Diferencia</td><td>${fmtD(tot-r.t)}</td></tr>`:''}</table>${goal}${nx}${DEMO?`<p class="demoRes">Demo · 3 de 12 tramos y 3 de 6 coches · <b>${STEAM_TXT}</b></p>`:''}<div class="gos"><button class="go" id="bAgain">Repetir</button><button class="go sh" id="bShare">Retar a un amigo</button><button class="go alt" id="bMenu">Cambiar tramo</button><div class="sub" id="shMsg" style="flex-basis:100%"></div></div>`}
+  $('res').innerHTML=`${m?`<div class="medal" role="img" aria-label="Medalla de ${MED_N[m]}">${MED_E[m]}</div>`:''}<h1>${rec?'¡Récord!':'¡Meta!'}</h1><p class="sub">${STG.daily?'Tramo del día · '+DLBL:STG.name+' · '+STG.sub} · ${CAR.name}</p>${chl}<table class="res">${rows}<tr><td>Total</td><td><b>${fmt(tot)}</b></td></tr><tr><td>Récord del tramo</td><td>${fmt(R.t)} · ${R.car}</td></tr>${!rec&&r?`<tr><td>Diferencia</td><td>${fmtD(tot-r.t)}</td></tr>`:''}</table>${goal}${nx}${DEMO?`<p class="demoRes">Demo · 3 de 16 rallies y 3 de 12 coches · <b>${STEAM_TXT}</b></p>`:''}<div class="gos"><button class="go" id="bAgain">Repetir</button><button class="go sh" id="bShare">Retar a un amigo</button><button class="go alt" id="bMenu">Cambiar tramo</button><div class="sub" id="shMsg" style="flex-basis:100%"></div></div>`}
  {const L=achFinish(tot,rec,r,m,ch&&won,champLast),pos=L.findIndex(x=>x.t===+tot.toFixed(2));const tb=$('res').querySelector('table.res');
   if(tb&&!champLast&&L.length>1)tb.insertAdjacentHTML('afterend',`<p class="sub">Tus mejores en ${CFG.mode}: ${L.map((x,i)=>`<span${i===pos?' style="font-weight:700;color:#c63f20"':''}>${i+1}.º ${fmt(x.t)}</span>`).join(' · ')}</p>`)}
  boards.finish(Math.round(tot*1000),splits.map(t=>Math.round(t*1000)),trace);
