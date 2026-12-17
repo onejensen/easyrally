@@ -216,12 +216,12 @@ img.flag{width:26px;height:19px;border-radius:3px;box-shadow:0 0 0 1px #182f4826
 .hub button:hover,.bar button:hover,#events button:hover{border-color:var(--mus)}
 .hub button:active,.bar button:active,#events button:active{transform:translateY(2px);box-shadow:0 1px 0 var(--edge)}
 .hub button small{display:block;font:500 13px Fredoka,sans-serif;margin-top:3px;color:var(--mute)}
-.hub .launch,#events .nextRace{background:var(--acc);color:var(--onAcc);border:0;border-radius:999px;font:700 21px Fredoka,sans-serif;width:100%;margin:0 0 12px;padding:14px;box-shadow:0 4px 0 var(--accD)}
+.hub .launch,#events .nextRace{min-height:59px;background:var(--acc);color:var(--onAcc);border:0;border-radius:999px;font:700 21px Fredoka,sans-serif;width:100%;margin:0 0 12px;padding:14px;box-shadow:0 4px 0 var(--accD)}
 .hub .launch:hover,#events .nextRace:hover{background:#d65d26;border:0}
 .hub .launch:active,#events .nextRace:active{transform:translateY(3px);box-shadow:0 1px 0 var(--accD)}
 .routes{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:6px 0 10px}
 .routes button{text-align:left;min-height:78px}
-#today{width:100%;background:var(--teal);color:var(--onAcc);border:0;border-radius:999px;box-shadow:0 3px 0 var(--tealD)}
+#today{width:100%;min-height:50px;background:var(--teal);color:var(--onAcc);border:0;border-radius:999px;box-shadow:0 3px 0 var(--tealD)}
 #today:hover{border:0;background:#2a7f78}#today:active{box-shadow:0 1px 0 var(--tealD)}
 .bar{display:flex;gap:8px;justify-content:space-between;margin:10px 0}
 .bar button{flex:1;padding:10px 6px;font-size:16px;background:var(--pill);border-color:var(--pill);color:var(--ink2);border-radius:999px;box-shadow:0 3px 0 #dcc8a4}
@@ -241,9 +241,9 @@ img.flag{width:26px;height:19px;border-radius:3px;box-shadow:0 0 0 1px #182f4826
 #pick .bar button.on{background:var(--tile);color:var(--ink);box-shadow:0 3px 0 #dcc8a4}
 @media(max-height:520px) and (orientation:landscape){
  #menu .hub#home{display:grid;grid-template-columns:32% 68%;max-width:860px}
- .hero{padding:12px}.hubBody{padding:10px 12px}.routes{gap:7px;margin:4px 0 7px}.routes button{min-height:50px;padding:7px 10px}
+ .hero{padding:12px}.hubBody{padding:5px 12px}.routes{gap:6px;margin:3px 0 5px}.routes button{min-height:62px;padding:7px 10px}
  #home h1{font-size:36px}
- .hub .launch{padding:10px;margin-bottom:6px;font-size:19px}#today{padding:9px}.hub .bar{margin:6px 0 0}.hub .bar button{padding:7px 6px}
+ .hub .launch{min-height:59px;padding:8px;margin-bottom:5px}#today{min-height:50px;padding:6px}.hub .bar{margin:5px 0 0;gap:6px}.hub .bar button{min-height:42px;padding:6px}
 }
 
 #boards [hidden]{display:none!important}
@@ -387,7 +387,7 @@ img.flag{width:26px;height:19px;border-radius:3px;box-shadow:0 0 0 1px #182f4826
 @keyframes rot{from{transform:rotate(0)}to{transform:rotate(-90deg)}}
 @media (pointer:coarse) and (orientation:portrait) and (max-width:900px){#rotate{display:grid}}
 @media (prefers-reduced-motion:reduce){#rotate svg{animation:none;transform:rotate(-90deg)}}
-#menu .tile.lock{background:var(--lockBg);border-color:var(--lockBg);color:var(--lockInk);box-shadow:none}#menu .tile.lock small{color:var(--lockInk)}#events button:disabled{opacity:.6}
+#menu .tile.lock{background:var(--lockBg);border-color:var(--lockBg);color:var(--lockInk);box-shadow:none}#menu .tile.lock small{color:var(--lockInk)}
 #stList .tile .buy,#carList .tile .buy{display:inline-block;margin-top:4px;padding:3px 10px;border-radius:999px;background:var(--accD);color:var(--onAcc);font:600 12px Fredoka,sans-serif}
 #carList .tile.pack{grid-column:1/-1}
 #stList .tile.back{grid-column:1/-1;display:flex;gap:6px;align-items:center;justify-content:flex-start;justify-self:start;min-height:38px;padding:6px 16px}
@@ -2509,7 +2509,7 @@ function applyOwned(skus){let ch=false;const put=(t,id)=>{if(!PROG.bought[t].inc
 function buyTag(sku){return PLAT.canBuy&&!DEMO?`<span class="buy" data-sku="${sku}">Desbloquear</span>`:''}
 function tryBuy(sku){PLAT.buy(sku).then(ok=>{if(ok)applyOwned([sku]);else lockMsg('No se ha completado la compra','')})}
 if(PLAT.canBuy&&!DEMO)PLAT.owned().then(applyOwned);
-function refreshMenu(){RallyPoster.apply($('poster'),STAGES[stI].surf);markColor();drawStList();drawCarList();
+function refreshMenu(){if(window.RallyPoster)RallyPoster.apply($('poster'),STAGES[stI].surf);markColor();drawStList();drawCarList();
  $('bGo').textContent=returnTo==='series'?'Confirmar coche':'Correr · '+stageLabel(stI);
  $('garageName').textContent=CAR.name+' · '+levels[difficulty[CAR.id]];dirtyView=true;$('bCfg').textContent='Ajustes · '+CFG.mode;document.querySelectorAll('#stList .tile').forEach(b=>b.classList.toggle('on',b.dataset.r?b.dataset.r===STAGES[stI]?.rally&&stI!==NB:+b.dataset.i===stI));
  document.querySelectorAll('#carList .tile').forEach(b=>b.classList.toggle('on',+b.dataset.i===carI));
@@ -2632,7 +2632,7 @@ const CARDS=['home','boards','series','pick','res','pause','cfg','ach'];
 let cfgFrom='pick',paused=false,keyCap=null;
 // detrás del menú: el póster si vienes del menú principal; la carrera si vienes de ella (pausa, resultado y lo que se abre desde ahí)
 function backdropFor(state,paused){return paused||state==='done'?'race':'poster'} // fin backdropFor
-$('poster').innerHTML=RallyPoster.svg();
+if(window.RallyPoster)$('poster').innerHTML=RallyPoster.svg();
 function showCard(id){$('menu').classList.remove('fin');$('menu').dataset.back=backdropFor(state,paused);for(const c of CARDS)$(c).classList.toggle('hide',c!==id);$('menu').dataset.card=id;if(window.hsCard)hsCard(id);$('menu').classList.remove('hide');$('menu').scrollTop=0;
  if(GP.active)setTimeout(()=>navFirst(),30)}
 function pauseGame(){if(paused||!(state==='race'||state==='count'))return;paused=true;for(const k of ['l','r','u','d','hb','gas','brk','hbT','al','ar'])inp[k]=0;

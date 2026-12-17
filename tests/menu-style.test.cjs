@@ -42,3 +42,17 @@ test('pausa con franjas y redibujado al cambiar tamaño',()=>{const p=html.slice
 test('ningún resto del estilo afilado en todo el CSS',()=>{const bad=rules.flatMap(r=>BAD.filter(([re])=>re.test(r.body)).map(([,w])=>r.sel+' → '+w));assert.deepEqual(bad,[])});
 test('sin letras viejas en el juego ni en vendor',()=>{assert.doesNotMatch(html,/Racing|Chakra/);
  for(const f of ['racing-sans-one-latin.woff2','chakra-petch-500-latin.woff2','chakra-petch-700-latin.woff2','RACING-CHAKRA-OFL.txt'])assert.ok(!fs.existsSync(__dirname+'/../vendor/'+f),f)});
+// revisión final
+test('bloqueados legibles: sin opacidad encima del color de bloqueo',()=>{
+ const bad=rules.filter(r=>r.sel.split(',').map(s=>s.trim()).some(s=>s==='#events button:disabled'||/\.tile\.lock$/.test(s))&&/(^|;)\s*opacity\s*:/.test(r.body)).map(r=>r.sel);
+ assert.deepEqual(bad,[])});
+test('móvil apaisado: los botones del inicio no bajan de su tamaño anterior',()=>{
+ const i=css.indexOf('@media(max-height:520px) and (orientation:landscape){'),blk=css.slice(i,css.indexOf('\n}',i));assert.ok(i>0);
+ const minH=sel=>{const m=[...blk.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find(m=>m[1].split(',').map(s=>s.trim()).includes(sel)&&/min-height/.test(m[2]));return m?parseFloat(m[2].match(/min-height:(\d+)/)[1]):0};
+ for(const [s,v] of [['.hub .launch',59],['#today',50],['.hub .bar button',42],['.routes button',62]])assert.ok(minH(s)>=v,s+' ≥ '+v+'px (hay '+minH(s)+')');
+ // y en pantalla grande tampoco (antes: Jugar 59 px, Reto diario 50 px)
+ const base=sel=>{const r=rules.find(r=>r.sel.split(',').map(x=>x.trim()).includes(sel)&&/min-height/.test(r.body));return r?parseFloat(r.body.match(/min-height:(\d+)/)[1]):0};
+ assert.ok(base('.hub .launch')>=59,'Jugar ≥ 59');assert.ok(base('#today')>=50,'Reto ≥ 50')});
+test('si falta poster.js el juego sigue: cada uso de RallyPoster va con guarda',()=>{
+ const uses=[...html.matchAll(/RallyPoster\.(svg|apply)\(/g)];assert.ok(uses.length>=2);
+ for(const u of uses)assert.match(html.slice(u.index-60,u.index),/if\(window\.RallyPoster\)[^;]*$/,'sin guarda en '+html.slice(u.index-30,u.index+30))});
