@@ -32,3 +32,9 @@ test('estudio del garaje en crema y arena',()=>{assert.match(html,/studio\.backg
 // resto de menús y diálogos
 test('resto de menús y diálogos sin estilo afilado',()=>assert.deepEqual(dirty(['#boards','#friendsPanel','#boardRows','.filters','.pilotRow','#pilotSummary','.liveTag','#series','#events','#cfg','#general','#controls','#guide','#keyList','#keyDef','.pilotGrid','#ach','.achs','#firstPilot','#rotate','#menu input','#menu select']),[]));
 test('boards.js sin colores del estilo viejo',()=>assert.doesNotMatch(fs.readFileSync(__dirname+'/../boards.js','utf8'),/#0c1d39|#14305a|#2a5290|#ffd21a|Racing|Chakra|skewX/));
+// pausa, resultado, velo y avisos
+test('pausa, resultado y avisos sin estilo afilado',()=>assert.deepEqual(dirty(['#pause','#res','table.res','.sectorGoal','.sectorBest','.win','.demoRes','#achT']),[]));
+test('velo cálido en lugar del gris',()=>{const f=rules.find(r=>r.sel.includes('#c.frozen'));assert.ok(f);assert.doesNotMatch(f.body,/grayscale/);
+ assert.ok(rules.some(r=>r.sel.includes('#menu[data-back=race]')&&/background/.test(r.body)),'falta el velo')});
+test('pausa con franjas y redibujado al cambiar tamaño',()=>{const p=html.slice(html.indexOf('id="pause"'),html.indexOf('</div>',html.indexOf('id="pause"')));assert.match(p,/class="stripes"/);
+ const r=html.slice(html.indexOf('function resize('),html.indexOf('\n',html.indexOf('function resize(')));assert.match(r,/if\((frozen\|\|paused|paused\|\|frozen)\)renderer\.render\(scene,camera\)/)});
