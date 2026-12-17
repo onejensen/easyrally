@@ -28,7 +28,7 @@ function createBoards({site,base,stages,cars,current,open,back,race,settings}){
   option('pilotCountry',label.of(c),c);option('countryFilter',label.of(c),c)
  }
  option('stageFilter','Liga mensual · '+LEAGUE_N+' tramos','league');
- for(const s of stages)option('stageFilter',s.daily?'Diario · '+s.base.name:s.name,s.id);
+ for(const s of stages)option('stageFilter',s.daily?'Diario · '+s.base.name:s.name+' · Tramo '+s.leg,s.id);
  for(const m of modes)option('modeFilter',m,m);
  option('carFilter','Todos los coches','');
  for(const c of cars)option('carFilter',c.name,c.id);
