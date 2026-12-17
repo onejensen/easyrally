@@ -1,6 +1,8 @@
 // Cada instalación mantiene una clave aleatoria privada. Solo se muestra el código público.
 function createBoards({site,base,stages,cars,current,open,back,race,settings}){
  const $=id=>document.getElementById(id);
+ // la liga mensual cuenta el tramo 1 de cada rally (id de 3 letras), como el servidor
+ const LEAGUE_N=stages.filter(s=>/^[a-z]{3}$/.test(s.id)).length;
  const storage='easyrally.pilot.v1',modes=['Arcade','Sport','Pro'];
  let profile=null,currentRun=null,pending=0,from='home';
  try{profile=JSON.parse(localStorage.getItem(storage))}catch{}
@@ -25,7 +27,7 @@ function createBoards({site,base,stages,cars,current,open,back,race,settings}){
  for(const c of regions.sort((a,b)=>label.of(a).localeCompare(label.of(b),'es'))){
   option('pilotCountry',label.of(c),c);option('countryFilter',label.of(c),c)
  }
- option('stageFilter','Liga mensual · 12 tramos','league');
+ option('stageFilter','Liga mensual · '+LEAGUE_N+' tramos','league');
  for(const s of stages)option('stageFilter',s.daily?'Diario · '+s.base.name:s.name,s.id);
  for(const m of modes)option('modeFilter',m,m);
  option('carFilter','Todos los coches','');
@@ -227,7 +229,7 @@ function createBoards({site,base,stages,cars,current,open,back,race,settings}){
    for(const r of rows){
     const row=document.createElement(league?'div':'button');row.className='pilotRow'+(r.id===profile?.id?' mine':'');
     const driver=document.createElement('span'),sub=document.createElement('small'),score=document.createElement('b');
-    driver.textContent=r.alias+' · '+r.country;sub.textContent=league?r.stages+'/12 tramos':cars.find(c=>c.id===r.car).name+' · '+r.id;
+    driver.textContent=r.alias+' · '+r.country;sub.textContent=league?r.stages+'/'+LEAGUE_N+' tramos':cars.find(c=>c.id===r.car).name+' · '+r.id;
     score.textContent=league?r.points+' pts':time(r.ms);driver.append(sub);
     row.append('#'+r.pos,driver,score);appendPilot(list,row,r);
     if(!league)row.onclick=async()=>{

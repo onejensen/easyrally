@@ -429,6 +429,7 @@ img.flag{width:26px;height:19px;border-radius:3px;box-shadow:0 0 0 1px #182f4826
 @media (pointer:coarse) and (orientation:portrait) and (max-width:900px){#rotate{display:grid}}
 @media (prefers-reduced-motion:reduce){#rotate svg{animation:none;transform:rotate(-90deg)}}
 .tile.lock{opacity:.55;filter:grayscale(.7)}#events button:disabled{opacity:.6}
+#stList .tile.back{grid-column:1/-1;display:flex;gap:6px;align-items:center;justify-content:flex-start;min-height:40px}
 .demoRes{margin:8px 0;font-size:14px;color:var(--yel,#ffd21a)}
 #hiscore header{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
 #hiscore header b{font:400 27px/1 Racing,Fredoka,sans-serif;color:var(--yel);text-shadow:2px 2px 0 var(--red),4px 4px 0 #000;transform:skewX(-8deg)}
@@ -639,6 +640,7 @@ img.flag{width:26px;height:19px;border-radius:3px;box-shadow:0 0 0 1px #182f4826
 
 <script src="vendor/three-r128.js"></script>
 <script src="routes.js"></script>
+<script src="progress.js"></script>
 <script src="boards.js"></script>
 <script>
 {
@@ -777,7 +779,10 @@ const SURF={
 const {stages:STAGES,genPath}=RallyRoutes;
 // tramo del día: un trazado nuevo cada fecha, igual para todo el mundo (paisaje de un tramo base, semilla y longitud según el día)
 const NB=STAGES.length;
-const SEASONS=[{name:'Temporada 1',st:[0,1,2,3,4,5],key:'easyrally.champ'},{name:'Temporada 2',st:[6,7,8,9,10,11],key:'easyrally.champ2'}];
+const RP=RallyProgress,RALLIES=RallyRoutes.rallies,RNAME=Object.fromEntries(RALLIES.map(r=>[r.id,r.name]));
+const stIdx=id=>STAGES.findIndex(s=>s.id===id);
+// campeonatos: temporadas de 4 rallies completos (12 tramos) con el mismo coche
+const SEASONS=RP.SEASONS.map((rs,k)=>({name:'Temporada '+(k+1),rallies:rs,st:rs.flatMap(r=>RALLIES.find(x=>x.id===r).stages.map(stIdx)),key:'easyrally.champ.v2.'+k}));
 const TODAY=new Date(),DKEY=RallyRoutes.day(TODAY);
 const DLBL=TODAY.toLocaleDateString('es-ES',{day:'numeric',month:'short',timeZone:'UTC'}).replace('.','');
 const DAILY=RallyRoutes.daily(DKEY);
@@ -797,10 +802,7 @@ const STATL=['Punta','Aceleración','Agarre','Derrape'];
 let STG=STAGES[0],SUR=SURF.grava,CAR=CARS[1];
 let stI=0,carI=1;
 // demo web: la versión para Cloudflare define window.ER_DEMO; escritorio y móvil son el juego completo
-const DEMO=!!window.ER_DEMO,DEMO_ST=3,DEMO_CARS=['chispa','trueno','clasico'],STEAM_TXT='Próximamente en Steam';
-const stOK=i=>!DEMO||i<DEMO_ST||i===NB,carOK=i=>!DEMO||DEMO_CARS.includes(CARS[i].id);
-try{const s=JSON.parse(localStorage.getItem('easyrally.sel')||'null');if(s){stI=clamp(s.st|0,0,STAGES.length-1);carI=clamp(s.car|0,0,CARS.length-1)}}catch(e){}
-if(!stOK(stI))stI=0;if(!carOK(carI))carI=1;
+const DEMO=!!window.ER_DEMO,STEAM_TXT='Próximamente en Steam';
 // Las marcas anteriores a la separación no acreditan el modo. Se conservan como histórico.
 const modeKey=key=>key+'.'+CFG.mode;
 function readTimes(key){
@@ -814,7 +816,30 @@ function selectMode(mode){
  for(const k in recs)if(k[0]==='d'&&k!==DAILY.id)delete recs[k];
 }
 selectMode(CFG.mode);
-const saveSel=()=>{try{localStorage.setItem('easyrally.sel',JSON.stringify({st:stI,car:carI}))}catch(e){}};
+// progreso de la carrera (rallies, coches). Si no hay, se trae de la carrera antigua de 12 tramos y de los récords
+const saveProg=()=>storeProgress('easyrally.tour2',PROG);
+const PROG=(()=>{
+ try{const raw=localStorage.getItem('easyrally.tour2');if(raw)return RP.clean(JSON.parse(raw))}catch(e){}
+ let t1=null;try{t1=JSON.parse(localStorage.getItem('easyrally.tour1'))}catch(e){}
+ const used=new Set();for(const k of ['easyrally.rec',...Object.keys(handling).map(m=>'easyrally.rec.'+m)]){const r=readTimes(k);for(const id in r)if(r[id]?.car)used.add(r[id].car)}
+ const s=RP.migrate(t1,CARS.filter(c=>used.has(c.name)||(c.legacy&&used.has(c.legacy))).map(c=>c.id));
+ try{localStorage.setItem('easyrally.tour2',JSON.stringify(s))}catch(e){}
+ return s})();
+const stOK=i=>i===NB||(!!STAGES[i]&&RP.stageOpen(PROG,STAGES[i].id,{demo:DEMO})),carOK=i=>!!CARS[i]&&RP.carOpen(PROG,CARS[i].id,{demo:DEMO});
+const lockText=(kind,id)=>DEMO?STEAM_TXT:RP.hint(kind,id,RNAME);
+// selección guardada: antes por índice ({st,car}; st=NB antiguo era el reto diario), ahora por id
+function readSel(raw,NBold,stageIds,carIds){
+ const out={stage:'fin',car:'trueno'};if(!raw||typeof raw!=='object')return out;
+ if(typeof raw.stage==='string'){if(raw.stage==='daily'||stageIds.includes(raw.stage))out.stage=raw.stage}
+ else if(Number.isInteger(raw.st)){if(raw.st===NBold)out.stage='daily';else if(raw.st>=0&&raw.st<NBold&&stageIds[raw.st])out.stage=stageIds[raw.st]}
+ if(typeof raw.car==='string'){if(carIds.includes(raw.car))out.car=raw.car}else if(Number.isInteger(raw.car)&&carIds[raw.car])out.car=carIds[raw.car];
+ return out}
+// fin readSel
+{let raw=null;try{raw=JSON.parse(localStorage.getItem('easyrally.sel2')||localStorage.getItem('easyrally.sel')||'null')}catch(e){}
+ const sel=readSel(raw,12,STAGES.slice(0,NB).map(s=>s.id),CARS.map(c=>c.id));
+ stI=sel.stage==='daily'?NB:stIdx(sel.stage);carI=CARS.findIndex(c=>c.id===sel.car);
+ if(!stOK(stI))stI=0;if(!carOK(carI))carI=1}
+const saveSel=()=>{try{localStorage.setItem('easyrally.sel2',JSON.stringify({stage:stI===NB?'daily':STAGES[stI].id,car:CARS[carI].id}))}catch(e){}};
 // reto recibido por enlace: ?reto=<tramo>&t=<centésimas>&c=<coche>
 let CHAL=null;
 {const q=new URLSearchParams(location.search),id=q.get('reto'),t=+q.get('t');
@@ -1507,7 +1532,7 @@ function buildStage(k){
   inst(new THREE.IcosahedronGeometry(.16,0),std(0xffffff,{emissive:0x222222}),L,(p,o)=>o.position.set(p.x,p.y+.25,p.z),(p,i)=>fcl[i%4])}
  // Escenografía de fondo. Semilla independiente para no cambiar árboles, rocas ni público.
  {
-  const id=(STG.base||STG).id,rand=tRng(STG.seed^0x53ad);
+  const id=(STG.base||STG).rally||(STG.base||STG).id,rand=tRng(STG.seed^0x53ad);
   // Fachada, cubierta, carpintería, altura de pared, pendiente del tejado.
   const [wall,roof,trim,h,pitch]={
    fin:[0xab3829,0x354552,0xffedc9,3.8,.56],
@@ -1521,7 +1546,11 @@ function buildStage(k){
    nor:[0x932c23,0xe1ecf5,0xf6debc,5.6,.72],
    arg:[0xd19c69,0x7d4631,0x63442f,3.1,.19],
    gre:[0xeee7d7,0xfaf2db,0x1958af,4.4,0],
-   aus:[0xc6aa88,0x80362c,0x504033,3.5,.26]
+   aus:[0xc6aa88,0x80362c,0x504033,3.5,.26],
+   mex:[0xe8c49a,0xb5532e,0x2f6e5a,3.2,.12],
+   jpn:[0xd9cfbd,0x3c4652,0x6b4a35,4.2,.5],
+   est:[0xc9b27a,0x4a5560,0xf2e8d0,4,.6],
+   cat:[0xe6d2b0,0xb0562c,0x5a4632,4.4,.3]
   }[id];
   const parts=[],sites=[],shrubs=[];
   const placeHouse=(i,side,off)=>{
@@ -2239,11 +2268,11 @@ function stageLogic(){
 // campeonato: los tramos en orden, mismo coche, gana el menor tiempo total
 let champ=null;
 // dos temporadas de 6 tramos; se juega la del tramo elegido en el menú
-const seasonOf=i=>i>=6&&i<12?1:0;
+const seasonOf=i=>Math.max(0,SEASONS.findIndex(se=>se.rallies.includes((STAGES[i].base||STAGES[i]).rally)));
 const champRec=(se=seasonOf(stI))=>{try{return JSON.parse(localStorage.getItem(modeKey(SEASONS[se].key))||'null')}catch(e){return null}};
 function champStage(k){$('res').classList.add('hide');const i=champ.list[k];stI=i;if(STG!==STAGES[i])buildStage(i);start();toast('Tramo '+(k+1)+' de '+champ.list.length+' · '+STG.name)}
 function startChamp(){career=false;const se=champ&&champ.se!=null?champ.se:seasonOf(stI);champ={times:[],se,list:SEASONS[se].st};saveCup();champStage(0)}
-$('bChamp').onclick=()=>DEMO?demoMsg('Los campeonatos están en el juego completo'):startChamp();
+$('bChamp').onclick=()=>{const se=seasonOf(stI);if(!RP.seasonOpen(PROG,se,{demo:DEMO}))return lockMsg(DEMO?'Los campeonatos están en el juego completo':SEASONS[se].name+' está bloqueada','Abre sus 4 rallies en Carrera');startChamp()};
 function finish(){const champLast=!!champ&&champ.times.length+1===champ.list.length;state='done';brakeRails.visible=false;freeze(true);beep(880,.25);crowdFinish();const tot=raceT,r=recs[STG.id];let rec=false;
  const trace=gRec.slice();
  const times=sectorTimes(splits,tot),best=bestSectors();
@@ -2255,10 +2284,12 @@ function finish(){const champLast=!!champ&&champ.times.length+1===champ.list.len
  R.sectors=sectors;
  try{localStorage.setItem(modeKey('easyrally.rec'),JSON.stringify(recs))}catch(e){}
  let reward='';
- if(career){
-  const n=completed();
-  tourScores[stI]=Math.max(tourScores[stI],m?5-m:1);
-  reward=storeProgress(careerKey,tourScores)?'Licencia '+licence()+' · '+stars()+'/36 ★':'No se pudo guardar la carrera';
+ if(career&&!STG.daily){
+  const n=completed(),rl=STG.rally,wasDone=RP.rallyDone(PROG,rl),cars0=CARS.filter(c=>RP.carOpen(PROG,c.id)).map(c=>c.id);
+  PROG.scores[STG.id]=Math.max(PROG.scores[STG.id]||0,m?5-m:1);
+  reward=saveProg()?'Licencia '+RP.licence(PROG)+' · '+RP.stars(PROG)+' ★':'No se pudo guardar la carrera';
+  if(!wasDone&&RP.rallyDone(PROG,rl)){reward+=' · ¡Rally de '+RNAME[rl]+' completado!';
+   const nc=CARS.find(c=>!cars0.includes(c.id)&&RP.carOpen(PROG,c.id,{demo:DEMO}));if(nc)reward+=' · Nuevo coche: '+nc.name}
   if(n<completed()&&[3,6].includes(completed()))reward+=' · Nueva pintura disponible';
   markColor()
  }
@@ -2277,9 +2308,9 @@ function finish(){const champLast=!!champ&&champ.times.length+1===champ.list.len
   if(tb&&!champLast&&L.length>1)tb.insertAdjacentHTML('afterend',`<p class="sub">Tus mejores en ${CFG.mode}: ${L.map((x,i)=>`<span${i===pos?' style="font-weight:700;color:#c63f20"':''}>${i+1}.º ${fmt(x.t)}</span>`).join(' · ')}</p>`)}
  boards.finish(Math.round(tot*1000),splits.map(t=>Math.round(t*1000)),trace);
  if(reward)$('res').insertAdjacentHTML('afterbegin','<div class="sectorGoal">'+reward+'</div>');
- if(career&&stI+1<NB&&stOK(stI+1))$('bAgain').insertAdjacentHTML('beforebegin','<button class="go" id="continueTour">Siguiente · '+STAGES[stI+1].name+'</button>');
+ const cNext=career?RP.careerNext(PROG,{demo:DEMO}):null;if(cNext)$('bAgain').insertAdjacentHTML('beforebegin','<button class="go" id="continueTour">Siguiente · '+stageLabel(stIdx(cNext))+'</button>');
  const on=(id,f)=>{const b=$(id);if(b)b.onclick=f};
- on('continueTour',()=>runTour(stI+1));
+ on('continueTour',()=>runTour(stIdx(cNext)));
  on('bAgain',()=>start());on('bNext',()=>champStage(champ.times.length));on('bChampAgain',startChamp);on('bShare',()=>share(tot));on('bMenu',()=>{champ=null;showPick()});
  setTimeout(()=>{if(state!=='done')return;$('menu').classList.remove('fin');void $('menu').offsetWidth;$('menu').classList.add('fin');showCard('res');$('menu').classList.add('fin')},2600)}
 // compartir: enlace de reto con tramo, tiempo y coche; en el móvil abre el menú de compartir del sistema
@@ -2306,15 +2337,25 @@ function flag(st){
 }
 const difficulty={chispa:0,trueno:1,clasico:2,furia:3,halcon:2,pulga:1};
 const levels=['Novato','Medio','Experto','Extremo'];
-$('stList').innerHTML=STAGES.slice(0,NB).map((s,i)=>(i%6?'':`<div class="sea">${SEASONS[i/6|0].name}</div>`)+`<button class="tile${stOK(i)?'':' lock'}" data-i="${i}">${flag(s)}<b>${s.name}</b><small>${stOK(i)?SURF[s.surf].name+' · '+km(s.len):'🔒 Juego completo'}</small><span class="tm"></span></button>`).join('');
-$('carList').innerHTML=CARS.map((c,i)=>`<button class="tile${carOK(i)?'':' lock'}" data-i="${i}"><b>${c.name}</b><small>${carOK(i)?c.cls:'🔒 Juego completo'}</small><em class="d${difficulty[c.id]}">${levels[difficulty[c.id]]}</em></button>`).join('');
-function refreshMenu(){markColor();
- $('bGo').textContent=returnTo==='series'?'Confirmar coche':'Correr · '+STG.name;
- $('garageName').textContent=CAR.name+' · '+levels[difficulty[CAR.id]];dirtyView=true;$('bCfg').textContent='Ajustes · '+CFG.mode;document.querySelectorAll('#stList .tile').forEach(b=>b.classList.toggle('on',+b.dataset.i===stI));
+// Tramos: primero la rejilla de rallies (orden de calendario), luego los 3 tramos del rally elegido
+let pickRally=null;
+function drawStList(){
+ const L=$('stList');
+ if(!pickRally){L.innerHTML=RP.CALENDAR.map(r=>{const R=RALLIES.find(x=>x.id===r),i=stIdx(r),open=stOK(i),st=R.stages.reduce((a,id)=>a+Math.max(0,(PROG.scores[id]||0)-1),0);
+   return `<button class="tile rly${open?'':' lock'}" data-r="${r}">${flag(STAGES[i])}<b>${R.name}</b><small>${open?st+'/9 ★':'🔒 '+lockText('rally',r)}</small></button>`}).join('');return}
+ const R=RALLIES.find(x=>x.id===pickRally);
+ L.innerHTML=`<button class="tile back" data-back="1">‹ Rallies · <b>${R.name}</b></button>`+R.stages.map(id=>{const i=stIdx(id),t=STAGES[i];
+  return `<button class="tile" data-i="${i}">${flag(t)}<b>Tramo ${t.leg}</b><small>${SURF[t.surf].name} · ${km(t.len)}</small><span class="tm"></span></button>`}).join('')}
+drawStList();
+function drawCarList(){$('carList').innerHTML=CARS.map((c,i)=>`<button class="tile${carOK(i)?'':' lock'}" data-i="${i}"><b>${c.name}</b><small>${carOK(i)?c.cls:'🔒 '+lockText('car',c.id)}</small><em class="d${difficulty[c.id]}">${levels[difficulty[c.id]]}</em></button>`).join('');}
+drawCarList();
+function refreshMenu(){markColor();drawStList();drawCarList();
+ $('bGo').textContent=returnTo==='series'?'Confirmar coche':'Correr · '+stageLabel(stI);
+ $('garageName').textContent=CAR.name+' · '+levels[difficulty[CAR.id]];dirtyView=true;$('bCfg').textContent='Ajustes · '+CFG.mode;document.querySelectorAll('#stList .tile').forEach(b=>b.classList.toggle('on',b.dataset.r?b.dataset.r===STAGES[stI]?.rally&&stI!==NB:+b.dataset.i===stI));
  document.querySelectorAll('#carList .tile').forEach(b=>b.classList.toggle('on',+b.dataset.i===carI));
  $('stDesc').textContent=STG.sub+'. '+STG.desc;
  $('dTile').classList.toggle('on',stI===NB);
- document.querySelectorAll('#stList .tile').forEach(b=>{const id=STAGES[+b.dataset.i].id,r=recs[id];b.querySelector('.tm').textContent=r?MED_E[medalOf(r.t,id)]:''});
+ document.querySelectorAll('#stList .tile[data-i]').forEach(b=>{const id=STAGES[+b.dataset.i].id,r=recs[id];b.querySelector('.tm').textContent=r?MED_E[medalOf(r.t,id)]:''});
  {const r=recs[DAILY.id];$('dTile').querySelector('.tm').textContent=r?MED_E[medalOf(r.t,DAILY.id)]||'✓':''}
  const cb=$('chal');cb.classList.toggle('hide',!CHAL);
  if(CHAL&&CHAL.old)cb.innerHTML='<b>Ese reto era de otro día.</b> El tramo del día cambia cada día: aquí tienes el de hoy.';
@@ -2324,13 +2365,16 @@ function refreshMenu(){markColor();
  $('stRec').textContent=CFG.mode+' · '+$('stRec').textContent;
  if(legacyTimes[STG.id]?.t)$('stRec').textContent+=' · Histórico sin modo: '+fmt(legacyTimes[STG.id].t);
  $('carStats').innerHTML=CAR.st.map((v,k)=>`<span>${STATL[k]}</span><div class="pips" aria-label="${v} de 5">${[0,1,2,3,4].map(j=>`<span class="${j<v?'f':''}"></span>`).join('')}</div>`).join('')}
-function demoMsg(t){const e=$('achT');e.innerHTML=`🔒 ${t}<small>Demo · ${STEAM_TXT}</small>`;e.classList.add('on');clearTimeout(demoMsg.t);demoMsg.t=setTimeout(()=>e.classList.remove('on'),2600)}
-function pickStage(i){if(!stOK(i))return demoMsg(STAGES[i].name+' está en el juego completo');if(i!==stI){stI=i;saveSel();buildStage(stI)}refreshMenu()}
-$('stList').onclick=e=>{const b=e.target.closest('.tile');if(b)pickStage(+b.dataset.i)};
+function lockMsg(t,how){const e=$('achT');e.innerHTML=`🔒 ${t}<small>${DEMO?'Demo · '+STEAM_TXT:how||''}</small>`;e.classList.add('on');clearTimeout(lockMsg.t);lockMsg.t=setTimeout(()=>e.classList.remove('on'),2600)}
+function pickStage(i){if(!stOK(i))return lockMsg(STAGES[i].name+(DEMO?' está en el juego completo':' · '+(STAGES[i].sub||'')),lockText('rally',STAGES[i].rally));if(i!==stI){stI=i;saveSel();buildStage(stI)}refreshMenu()}
+$('stList').onclick=e=>{const b=e.target.closest('.tile');if(!b)return;
+ if(b.dataset.back){pickRally=null;drawStList();refreshMenu();return}
+ if(b.dataset.r){const r=b.dataset.r;if(!stOK(stIdx(r)))return lockMsg('Rally de '+RNAME[r]+(DEMO?' · juego completo':' bloqueado'),lockText('rally',r));pickRally=r;drawStList();refreshMenu();return}
+ pickStage(+b.dataset.i)};
 $('dTile').innerHTML=`<span class="dn">${TODAY.getUTCDate()}<small>${DLBL.replace(/^\d+\s*/,'')}</small></span><span><b>${flag(DAILY)} Tramo del día</b><small>Nuevo cada día · ${DAILY.base.name} · ${SURF[DAILY.surf].name} · ${km(DAILY.len)}</small></span><span class="tm"></span>`;
 $('dTile').onclick=()=>pickStage(NB);
 $('chal').onclick=()=>{if(CHAL&&!CHAL.old){if(CHAL.mode)selectMode(CHAL.mode);pickStage(STAGES.findIndex(s=>s.id===CHAL.id))}};
-$('carList').onclick=e=>{const b=e.target.closest('.tile');if(!b)return;const i=+b.dataset.i;if(!carOK(i))return demoMsg('El '+CARS[i].name+' está en el juego completo');if(i!==carI){carI=i;livery=teamColors[CARS[i].id];saveSel();buildCar(carI)}refreshMenu()};
+$('carList').onclick=e=>{const b=e.target.closest('.tile');if(!b)return;const i=+b.dataset.i;if(!carOK(i))return lockMsg('El '+CARS[i].name+(DEMO?' está en el juego completo':' está bloqueado'),lockText('car',CARS[i].id));if(i!==carI){carI=i;livery=teamColors[CARS[i].id];saveSel();buildCar(carI)}refreshMenu()};
 {const sw=$('sw');sw.innerHTML=LIV.map((l,i)=>`<button aria-label="Colores ${i+1}" data-i="${i}" style="background:linear-gradient(135deg,${hx(l.b)} 55%,${hx(l.s)} 55% 72%,${hx(l.a)} 72%)"></button>`).join('');
 
  sw.onclick=e=>{const b=e.target.closest('button');if(!b)return;setLivery(+b.dataset.i);markColor()}}
@@ -2347,44 +2391,42 @@ function markColor(){
 
 // ---------- tarjetas del menú, pausa y ajustes ----------
 // Carrera independiente: una meta abre la siguiente, las medallas suman estrellas.
-const careerKey='easyrally.tour1',cupKey='easyrally.continue';
-const tourScores=Array(NB).fill(0);
+const cupKey='easyrally.continue2';
 let career=false,seriesType='tour',returnTo='home',resumeCup=null;
 try{
- const scores=JSON.parse(localStorage.getItem(careerKey));
- for(let i=0;i<NB;i++)if([1,2,3,4].includes(scores?.[i]))tourScores[i]=scores[i];else break;
  const c=JSON.parse(localStorage.getItem(cupKey));
- if(c&&[0,1].includes(c.se)&&CARS[c.car]&&Array.isArray(c.times)&&c.times.length<6&&c.times.every(t=>Number.isFinite(t)&&t>0))resumeCup=c
+ if(c&&[0,1,2,3].includes(c.se)&&CARS[c.car]&&Array.isArray(c.times)&&c.times.length<SEASONS[c.se].st.length&&c.times.every(t=>Number.isFinite(t)&&t>0))resumeCup=c
 }catch(e){}
 function storeProgress(key,value){
  try{localStorage.setItem(key,JSON.stringify(value));return true}catch(e){return false}
 }
-const completed=()=>tourScores.filter(Boolean).length;
-const stars=()=>tourScores.reduce((a,b)=>a+Math.max(0,b-1),0);
-const licence=()=>['Local','Regional','Nacional','Internacional','Élite'][Math.floor(completed()/3)];
+// tramos terminados en Carrera (para las pinturas especiales) y textos de progreso
+const completed=()=>Object.values(PROG.scores).filter(v=>v>0).length;
+const legGlyph=v=>!v?'·':v>1?'★'.repeat(v-1):'✓';
+const stageLabel=i=>{const t=STAGES[i];return t.daily?'Tramo del día':t.name+' · Tramo '+t.leg};
 function saveCup(){
- resumeCup=champ&&champ.times.length<6?{se:champ.se,times:champ.times.slice(),car:carI,mode:CFG.mode}:null;
+ resumeCup=champ&&champ.times.length<champ.list.length?{se:champ.se,times:champ.times.slice(),car:carI,mode:CFG.mode}:null;
  return storeProgress(cupKey,resumeCup)
 }
 function home(){
  career=false;champ=null;returnTo='home';
- $('quick').textContent='Jugar · '+STG.name+' · '+CFG.mode;
- $('rank').textContent=licence()+' · '+(DEMO?Math.min(completed(),DEMO_ST)+'/'+DEMO_ST:completed()+'/12');
- $('cupSummary').textContent=DEMO?'🔒 Juego completo':resumeCup?'Continuar · tramo '+(resumeCup.times.length+1):'2 temporadas';
+ $('quick').textContent='Jugar · '+stageLabel(stI)+' · '+CFG.mode;
+ $('rank').textContent=RP.licence(PROG)+' · '+(DEMO?Math.min(RP.doneCount(PROG),3)+'/3':RP.doneCount(PROG)+'/'+RALLIES.length)+' rallies';
+ $('cupSummary').textContent=DEMO?'🔒 Juego completo':resumeCup?'Continuar · tramo '+(resumeCup.times.length+1):SEASONS.length+' temporadas';
  $('trackSummary').innerHTML=flag(STG)+' '+STG.name;
  $('carSummary').textContent=CAR.name+' · '+levels[difficulty[CAR.id]];
  $('today').innerHTML=flag(DAILY)+'  Reto diario · '+DAILY.base.name;
  showCard('home')
 }
 function picker(pane,back='home'){
- returnTo=back;$('pick').dataset.pane=pane;
+ returnTo=back;$('pick').dataset.pane=pane;if(pane==='tracks'){pickRally=stI===NB?null:STAGES[stI].rally;drawStList()}
  $('tabCars').classList.toggle('on',pane==='cars');$('tabTracks').classList.toggle('on',pane==='tracks');
  $('tabTracks').hidden=back==='series';
- $('bGo').textContent=back==='series'?'Confirmar coche':'Correr · '+STG.name;
+ $('bGo').textContent=back==='series'?'Confirmar coche':'Correr · '+stageLabel(stI);
  showCard('pick');refreshMenu()
 }
 function runTour(i){
- if(i>completed()||i>=NB||!stOK(i))return;
+ if(i<0||i>=NB||!stOK(i))return;
  champ=null;career=true;pickStage(i);start()
 }
 function series(type){
@@ -2396,20 +2438,21 @@ function series(type){
   if(primary)b.className='nextRace go';list.append(b)
  }
  if(type==='tour'){
-  const n=completed();
-  $('seriesInfo').textContent='Licencia '+licence()+' · '+stars()+'/36 ★ · '+(n<12?'Termina cada tramo para abrir el siguiente.':'¡Temporada completa! Mejora tus medallas.')+' Pinturas especiales al terminar 3 y 6 tramos.';
-  if(n<NB&&stOK(n))row('Continuar · '+STAGES[n].name,()=>runTour(n),false,true);
-  STAGES.slice(0,NB).forEach((s,i)=>row(flag(s)+(i+1)+'. '+s.name+'<span>'+(!stOK(i)?'🔒 Juego completo':i>n?'Bloqueado':i===n?'Salida':tourScores[i]===1?'Meta':'★'.repeat(tourScores[i]-1))+'</span>',()=>runTour(i),i>n||!stOK(i)))
+  const nx=RP.careerNext(PROG,{demo:DEMO});
+  $('seriesInfo').textContent='Licencia '+RP.licence(PROG)+' · '+RP.stars(PROG)+'/'+RALLIES.length*9+' ★ · '+(nx?'Termina los 3 tramos de un rally para abrir el siguiente y un coche nuevo.':'¡Calendario completo! Mejora tus medallas.')+' Pinturas especiales al terminar 3 y 6 tramos.';
+  if(nx)row('Continuar · '+stageLabel(stIdx(nx)),()=>runTour(stIdx(nx)),false,true);
+  RP.CALENDAR.forEach((r,k)=>{const R=RALLIES.find(x=>x.id===r),open=RP.rallyOpen(PROG,r,{demo:DEMO}),first=R.stages.find(id=>!(PROG.scores[id]>0))||R.stages[0];
+   row(flag(STAGES[stIdx(r)])+(k+1)+'. '+R.name+'<span>'+(open?R.stages.map(id=>legGlyph(PROG.scores[id])).join(' │ '):'🔒 '+lockText('rally',r))+'</span>',()=>runTour(stIdx(first)),!open)})
  }else{
-  $('seriesInfo').textContent=DEMO?'Los campeonatos están en el juego completo · '+STEAM_TXT:'Seis tramos con el mismo coche. Supera tu mejor tiempo total. Al empezar otro campeonato se sustituye el guardado.';
-  if(resumeCup)row('Reanudar T'+(resumeCup.se+1)+' · '+CARS[resumeCup.car].name+' · '+(resumeCup.times.length+1)+'/6',()=>{
+  $('seriesInfo').textContent=DEMO?'Los campeonatos están en el juego completo · '+STEAM_TXT:'Cuatro rallies seguidos (12 tramos) con el mismo coche. Supera tu mejor tiempo total. Al empezar otro campeonato se sustituye el guardado. Cada temporada se abre al abrir sus 4 rallies en Carrera.';
+  if(resumeCup)row('Reanudar T'+(resumeCup.se+1)+' · '+CARS[resumeCup.car].name+' · '+(resumeCup.times.length+1)+'/'+SEASONS[resumeCup.se].st.length,()=>{
    const c=resumeCup;carI=c.car;livery=teamColors[CARS[carI].id];buildCar(carI);
    if(Object.hasOwn(handling,c.mode)){selectMode(c.mode);saveCfg()}
    champ={se:c.se,times:c.times.slice(),list:SEASONS[c.se].st};champStage(champ.times.length)
   },false,true);
-  SEASONS.forEach((s,i)=>row('<div>'+s.name+'<small>'+s.st.map(k=>flag(STAGES[k])).join(' ')+'</small></div><span>'+(champRec(i)?fmt(champRec(i).t):'Salir')+'</span>',()=>{
+  SEASONS.forEach((s,i)=>{const open=RP.seasonOpen(PROG,i,{demo:DEMO});row('<div>'+s.name+'<small>'+s.rallies.map(r=>flag(STAGES[stIdx(r)])).join(' ')+'</small></div><span>'+(!open?'🔒 '+(DEMO?STEAM_TXT:'Abre sus 4 rallies'):champRec(i)?fmt(champRec(i).t):'Salir')+'</span>',()=>{
    champ={se:i};startChamp()
-  },DEMO))
+  },!open)})
  }
 }
 $('quick').onclick=()=>start();
@@ -2547,7 +2590,7 @@ addEventListener('pointerdown',()=>document.querySelectorAll('.gpf').forEach(x=>
 
 // ---------- logros y estadísticas ----------
 const ACH=[{id:'meta',i:'🏁',n:'Primera meta',d:'Termina un tramo'},{id:'oro',i:'🥇',n:'Oro',d:'Consigue una medalla de oro'},
- {id:'pleno',i:'👑',n:'Pleno de oro',d:'Oro en los 12 tramos'},{id:'trotamundos',i:'🌍',n:'Trotamundos',d:'Termina los 12 tramos'},
+ {id:'pleno',i:'👑',n:'Pleno de oro',d:'Oro en todos los tramos'},{id:'trotamundos',i:'🌍',n:'Trotamundos',d:'Termina el tramo 1 de los 16 rallies'},
  {id:'campeon',i:'🏆',n:'Campeón',d:'Termina un campeonato'},{id:'diario',i:'📅',n:'Cita diaria',d:'Termina el tramo del día'},
  {id:'reto',i:'🤝',n:'Reto superado',d:'Gana el reto de un amigo'},{id:'mejora',i:'⏱️',n:'A por más',d:'Bate uno de tus récords'},
  {id:'limpio',i:'✨',n:'Tramo limpio',d:'Termina sin chocar ni volver a la pista'},{id:'vuelo',i:'🦅',n:'Despegue',d:'Vuela 25 metros en un salto'},
@@ -2572,7 +2615,7 @@ function achTick(dt){const kmh=Math.abs(S.vf)*3.6,d=Math.abs(S.vf)*dt*TS/1000;ST
 function achFinish(tot,rec,prev,m,won,champLast){unlock('meta');if(!STG.daily)STATS.st[STG.id]=1;STATS.car[CAR.id]=1;saveStats();
  if(m===1)unlock('oro');if(STG.daily)unlock('diario');if(won)unlock('reto');if(rec&&prev)unlock('mejora');if(champLast)unlock('campeon');
  if(!raceHits&&!raceResets)unlock('limpio');if(dirt>=dirtMax*.95)unlock('barro');
- const base=STAGES.slice(0,NB);if(base.every(s=>STATS.st[s.id]))unlock('trotamundos');if(CARS.every(c=>STATS.car[c.id]))unlock('garaje');
+ const base=STAGES.slice(0,NB);if(RALLIES.every(r=>STATS.st[r.id]))unlock('trotamundos');if(CARS.every(c=>STATS.car[c.id]))unlock('garaje');
  if(base.every(s=>recs[s.id]&&medalOf(recs[s.id].t,s.id)===1))unlock('pleno');
  // tus 5 mejores tiempos de cada tramo (y a la plataforma, para las clasificaciones de Steam)
  PLAT.score(STG.id,tot,CAR.id);let top={};try{top=JSON.parse(localStorage.getItem(modeKey('easyrally.top'))||'{}')||{}}catch(e){}
@@ -2831,7 +2874,7 @@ const boards=createBoards({
  stages:STAGES,cars:CARS,current:()=>({stage:STG.id,car:CAR.id,mode:CFG.mode}),
  open:()=>showCard('boards'),back:origin=>showCard(origin),settings:()=>openCfg('boards'),
  race:(stage,carId,mode,trace,name)=>{
-  const si=STAGES.findIndex(s=>s.id===stage);if(!stOK(si))return demoMsg(STAGES[si].name+' está en el juego completo');
+  const si=STAGES.findIndex(s=>s.id===stage);if(si<0||!stOK(si))return lockMsg((STAGES[si]?.name||'Ese tramo')+' está bloqueado',si<0?'':lockText('rally',STAGES[si].rally));
   career=false;champ=null;const ci=CARS.findIndex(c=>c.id===carId);if(carOK(ci)){carI=ci;livery=teamColors[carId]}
   selectMode(mode);saveCfg();buildCar(carI);
   pickStage(STAGES.findIndex(s=>s.id===stage));saveSel();
@@ -2840,7 +2883,7 @@ const boards=createBoards({
 });
 // ---------- panel de mejores tiempos: rota solo por los tramos en el inicio, sigue al tramo elegido ----------
 const HS={id:null,seq:0,at:0,card:'home'};
-const hsIds=()=>[...new Set([STG.id,DAILY.id,...STAGES.slice(0,NB).filter((s,i)=>stOK(i)).map(s=>s.id)])];
+const hsIds=()=>[...new Set([STG.id,DAILY.id,...RP.CALENDAR.flatMap(r=>RALLIES.find(x=>x.id===r).stages).filter(id=>stOK(stIdx(id)))])];
 function hsLocal(id){
  const out=[];
  for(const k of [1,2,3]){const t=medT(k,id);if(t)out.push({alias:MED_N[k][0].toUpperCase()+MED_N[k].slice(1),sub:'Medalla',t})}
