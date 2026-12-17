@@ -66,6 +66,42 @@ const STAGES=[
   trees:{round:.6,pine:.2,acacia:.2},td:1,tuft:[0xa0a058,0xb8b070,0x8c9650],tuftH:1.2,flowers:.3,rock:0xa8806a,rockK:1,mtn:[0x8a8a84,0x9a968c],mtnH:.8,snow:0,deco:'none',offGrip:16,offV:28,offDrag:.35,
   desc:'Tierra roja muy rápida entre eucaliptos. Grava suelta encima: frena antes de lo que crees.'}
 ];
+// Rallies por país: cada tramo original es el tramo 1 de su rally. Los nuevos van DETRÁS, para no mover
+// los índices de los 12 originales ni el reto diario (sale de los NBD primeros).
+for(const s of STAGES){s.rally=s.id;s.leg=1}
+const NEW=[
+ {id:'mex',name:'México',sub:'Montaña seca',surf:'roja',len:4400,W:9,seed:37,rad:680,
+  gen:{str:[50,180],ang:[20,80],r:[50,150],hp:.07,hr:20,sh:.14,lad:.1,min:40},hill:[16,.006,3.5,.024,.005],sm:32,crest:{d:3,h:[1.2,2.2]},
+  sky:[0x3f93e0,0xf0dcc0],fog:[120,760],sun:[0xffe8b0,1],hemi:[0xfff2dc,0x9a7a4a],ground:[0xc8a46a,0xb08a54],
+  trees:{cactus:.6,round:.4},td:.5,tuft:[0xc0a860,0xa89858,0xd4bc78],tuftH:1.2,flowers:.1,rock:0xb89878,rockK:2,mtn:[0x9a8478,0xaa9486],mtnH:1.5,snow:0,deco:'rocks',offGrip:15,offV:24,offDrag:.42,
+  desc:'Tierra suelta en la montaña seca, entre cactus. Hace calor y el polvo no deja ver: memoriza las curvas.'},
+ {id:'jpn',name:'Japón',sub:'Bosque de montaña',surf:'asfalto',len:3800,W:7.5,seed:41,rad:520,
+  gen:{str:[30,120],ang:[25,95],r:[32,100],hp:.2,hr:17,sh:.14,lad:.35,min:30},hill:[22,.005,4,.021,.018],sm:55,crest:{d:0},
+  sky:[0x5a9ad8,0xdfe8ee],fog:[80,560],sun:[0xfff2e0,.85],hemi:[0xe8f2fa,0x5a7a50],ground:[0x6a9a5a,0x507e48],
+  trees:{pine:.7,round:.3},td:1.8,tuft:[0x5f9a4a,0x78a85a],tuftH:.9,flowers:.2,rock:0x9a9a92,rockK:1.2,mtn:[0x6f8a80,0x7e988e],mtnH:1.4,snow:0,deco:'walls',offGrip:15,offV:22,offDrag:.45,
+  desc:'Asfalto estrecho y sinuoso en un bosque muy cerrado. Horquillas en cadena: frena recto y gira corto.'},
+ {id:'est',name:'Estonia',sub:'Grava y saltos',surf:'grava',len:4600,W:9.5,seed:43,rad:700,
+  gen:{str:[70,240],ang:[15,65],r:[70,190],hp:.02,hr:21,sh:.1,lad:0,min:42},hill:[5,.012,2.5,.03,0],sm:24,crest:{d:9,h:[1.8,3.2]},
+  sky:[0x5a9ee0,0xdbe9f2],fog:[90,600],sun:[0xfff0d0,.85],hemi:[0xe6f4ff,0x5e8a4c],ground:[0x86b866,0x5a9656],
+  trees:{pine:.5,birch:.5},td:1.5,tuft:[0x72aa4c,0x8ac05c],tuftH:1,flowers:.6,rock:0x9c988e,rockK:.8,mtn:[0x86a0ae,0x92aab6],mtnH:.6,snow:0,deco:'bales',offGrip:16,offV:26,offDrag:.38,
+  desc:'La grava más rápida del calendario, con saltos enormes. Llega recto a cada cresta y no levantes.'},
+ {id:'cat',name:'Cataluña',sub:'Asfalto y viñedos',surf:'asfalto',len:4000,W:8.5,seed:47,rad:580,
+  gen:{str:[50,170],ang:[20,85],r:[45,140],hp:.1,hr:18,sh:.12,lad:.15,min:34},hill:[14,.006,3,.022,.01],sm:45,crest:{d:0},
+  sky:[0x3a92e2,0xe2ecf2],fog:[110,720],sun:[0xfff2d8,.95],hemi:[0xeef6ff,0x8a8a58],ground:[0xa8a86a,0x8a9058],
+  trees:{pine:.5,olive:.5},td:.8,tuft:[0x9aa060,0xb0ac70],tuftH:.8,flowers:.3,rock:0xb8ac98,rockK:1.5,mtn:[0x8e9eae,0x9caaba],mtnH:1.1,snow:0,deco:'walls',offGrip:15,offV:22,offDrag:.45,
+  desc:'Asfalto ancho y rápido entre viñedos y pinos. Curvas largas: busca la trazada y mantén la velocidad.'}
+];
+for(const s of NEW){s.rally=s.id;s.leg=1;STAGES.push(s)}
+// tramos 2 y 3: mismo paisaje con otro trazado. El 2 es corto y técnico; el 3, largo y rápido
+const r100=v=>Math.round(v/100)*100,clampLen=v=>Math.min(6000,Math.max(3000,r100(v)));
+function variant(b,leg){const g=Object.assign({},b.gen),t2=leg===2;
+ if(t2){g.hp=Math.min(.35,g.hp*1.3);g.sh=Math.min(.35,g.sh*1.3)}else g.str=g.str.map(v=>Math.round(v*1.25));
+ const len=clampLen(b.len*(t2?.78:1.18));
+ return Object.assign({},b,{id:b.id+leg,leg,rally:b.id,seed:b.seed*31+leg*977,len,rad:Math.round(b.rad*Math.sqrt(len/b.len)),gen:g,
+  sub:'Tramo '+leg+' · '+(t2?'Corto y técnico':'Largo y rápido'),
+  desc:(t2?'Más corto y con más curvas. ':'Más largo y con más rectas. ')+b.desc})}
+for(const b of STAGES.slice())STAGES.push(variant(b,2),variant(b,3));
+const RALLIES=STAGES.filter(s=>s.leg===1).map(b=>({id:b.id,name:b.name,stages:[b.id,b.id+'2',b.id+'3']}));
 function daily(DKEY){let h=DKEY;h=Math.imul(h^h>>>16,0x45d9f3b);h=Math.imul(h^h>>>16,0x45d9f3b);h=(h^h>>>16)>>>0;
  const b=STAGES[h%NBD];return Object.assign({},b,{id:'d'+DKEY,daily:true,base:b,name:'Tramo del día',seed:1000+(h>>>4)%900000,
   len:Math.round(b.len*(.78+((h>>>9)%25)/100)/100)*100,sub:'Paisaje de '+b.name,desc:'Un trazado nuevo cada día, el mismo para todos. '+b.desc})}
@@ -99,5 +135,5 @@ function genPath(st,minK=1){const g=st.gen,STP=6,MIN=g.min*minK,skip=Math.ceil(2
   if(len>=st.len)return P}
  return minK>.5?genPath(st,minK*.8):null}
 
-return {stages:STAGES,genPath,daily,day}
+return {stages:STAGES,rallies:RALLIES,genPath,daily,day}
 })();
