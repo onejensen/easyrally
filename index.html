@@ -81,7 +81,7 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;backgrou
 #btns{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));display:grid;grid-template-columns:auto auto;grid-template-rows:auto auto;gap:12px;align-items:end;pointer-events:auto}
 .big{border:0;border-radius:50%;font:700 15px Fredoka,sans-serif;color:var(--ink);display:grid;place-items:center;touch-action:none;transition:transform .06s}
 .big.on{transform:scale(.92)}
-#gas{width:84px;height:84px;background:#5fd08f;box-shadow:0 6px 0 #2f9a5d;grid-row:1;grid-column:2}#arR{grid-column:2;grid-row:2}
+#gas{width:84px;height:84px;background:#5fd08f;box-shadow:0 6px 0 #2f9a5d;grid-row:2;grid-column:2}
 #brk{width:74px;height:74px;background:#ff8f7a;box-shadow:0 5px 0 #d4553c;grid-column:1;grid-row:2}
 #hb{width:74px;height:74px;background:var(--sun);box-shadow:0 5px 0 #d9a800;grid-column:1;grid-row:1;font-size:13px;line-height:1.05;text-align:center}
 .keys{display:none}
@@ -91,6 +91,7 @@ body.tilt #pad .hint{display:none}body.autogas #gas{display:none}body.autogas #b
 /* móviles: mandos y marcadores más compactos para que no tapen la pista */
 @media (max-height:500px),(max-width:560px){
  .arw{width:64px;height:64px}.arw svg{width:28px;height:28px}#pad .hint{gap:14px;bottom:max(16px,env(safe-area-inset-bottom))}
+ body.swap #btns{left:max(14px,env(safe-area-inset-left))}
  #btns{gap:10px;right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom))}
  #gas{width:66px;height:66px;box-shadow:0 5px 0 #2f9a5d}
  #brk,body.autogas #brk{width:76px;height:76px;font-size:14px;box-shadow:0 4px 0 #d4553c}
@@ -105,6 +106,10 @@ body.tilt #pad .hint{display:none}body.autogas #gas{display:none}body.autogas #b
  #note{top:calc(max(10px,env(safe-area-inset-top)) + 44px)}#note svg{width:34px;height:34px}#note small{font-size:13px}
 }
 #btns{transform:scale(var(--tz,1));transform-origin:100% 100%}#pad .hint{transform:scale(var(--tz,1));transform-origin:0 100%}
+/* zurdos: dirección a la derecha y pedales a la izquierda (el gas sigue en la esquina exterior) */
+body.swap #pad{left:auto;right:0}body.swap #pad .hint{left:auto;right:max(20px,env(safe-area-inset-right));transform-origin:100% 100%}
+body.swap #pad .tiltHint{left:auto;right:max(24px,env(safe-area-inset-right))}
+body.swap #btns{right:auto;left:max(18px,env(safe-area-inset-left));transform-origin:0 100%;direction:rtl}
 @media (hover:hover) and (pointer:fine){#pad,#btns{display:none}.keys{display:block}.touchOnly{display:none!important}}
 /* menú */
 @keyframes finIn{from{opacity:0}}@keyframes finCard{from{opacity:0;transform:translateY(18px) scale(.97)}}
@@ -416,6 +421,13 @@ img.flag{width:26px;height:19px;border-radius:3px;box-shadow:0 0 0 1px #182f4826
 #hiscore{order:2;margin:auto 0;width:min(340px,100%);flex:none;background:#040a15f2;color:#fff;border:2px solid var(--edge);border-top:5px solid var(--red);border-radius:4px;padding:14px 14px 12px;box-shadow:0 0 0 3px #040a15,0 14px 40px #000a;
  clip-path:polygon(0 0,calc(100% - 22px) 0,100% 22px,100% 100%,22px 100%,0 calc(100% - 22px))}
 #hiscore[hidden],#quitGame[hidden]{display:none}
+/* móviles en vertical: el juego es solo en horizontal (las apps lo bloquean; en el navegador se pide girar) */
+#rotate{display:none;position:fixed;inset:0;z-index:100;background:#081428;color:#ffd21a;place-items:center;text-align:center;font-family:Racing,Fredoka,sans-serif}
+#rotate svg{width:96px;height:96px;display:block;margin:0 auto 14px;animation:rot 1.6s ease-in-out infinite alternate}
+#rotate b{display:block;font-size:34px;font-weight:400}#rotate small{display:block;margin-top:6px;font:500 16px Chakra,Fredoka,sans-serif;color:#cfe0ff}
+@keyframes rot{from{transform:rotate(0)}to{transform:rotate(-90deg)}}
+@media (pointer:coarse) and (orientation:portrait) and (max-width:900px){#rotate{display:grid}}
+@media (prefers-reduced-motion:reduce){#rotate svg{animation:none;transform:rotate(-90deg)}}
 .tile.lock{opacity:.55;filter:grayscale(.7)}#events button:disabled{opacity:.6}
 .demoRes{margin:8px 0;font-size:14px;color:var(--yel,#ffd21a)}
 #hiscore header{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
@@ -487,12 +499,11 @@ img.flag{width:26px;height:19px;border-radius:3px;box-shadow:0 0 0 1px #182f4826
   <div id="count"></div>
 </div>
 
-<div id="pad"><div class="hint"><div class="arw"><svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7" stroke="#1d2a3a" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div><div id="knob"><i></i></div><div class="tiltHint">Inclina el móvil para girar</div></div>
+<div id="pad"><div class="hint"><div class="arw" id="arL" aria-label="Izquierda"><svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7" stroke="#1d2a3a" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="arw" id="arR" aria-label="Derecha"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" stroke="#1d2a3a" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div><div id="knob"><i></i></div><div class="tiltHint">Inclina el móvil para girar</div></div>
 <div id="btns">
   <button class="big" id="hb">Freno<br>mano</button>
   <button class="big" id="brk">Freno</button>
   <button class="big" id="gas">Gas</button>
-  <button class="big arw" id="arR" aria-label="Derecha"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" stroke="#1d2a3a" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 </div>
 
 <div id="menu">  <div class="card hub" id="home">
@@ -577,7 +588,7 @@ img.flag{width:26px;height:19px;border-radius:3px;box-shadow:0 0 0 1px #182f4826
     <div class="colC">
       <div class="gos"><button class="go" id="bGo">Empezar</button><button class="go alt" id="bChamp">Campeonato</button><p class="sub" id="chRec"></p><div class="row2"><button class="go alt sm" id="bCfg">Ajustes</button><button class="go alt sm" id="bAch">Logros</button></div></div>
       <div class="how">
-        <b>Girar</b><span id="howSteer">Flechas abajo a cada lado (mantén pulsado para girar más)</span>
+        <b>Girar</b><span id="howSteer">Flechas abajo a la izquierda (mantén pulsado para girar más; desliza el dedo para cambiar de lado)</span>
         <b>Derrapar</b><span>Toca el freno de mano al girar y corrige con contravolante.</span>
         <b class="touchOnly">Frenar</b><span class="touchOnly" id="howBrake">El gas va solo: el botón Freno lo corta y frena; parado, marcha atrás</span>
         <b>Campeonato</b><span>Los 6 tramos de una temporada seguidos con el mismo coche: gana el menor tiempo total. Elige un tramo de la temporada que quieras correr</span>
@@ -615,7 +626,8 @@ img.flag{width:26px;height:19px;border-radius:3px;box-shadow:0 0 0 1px #182f4826
     <div class="rng" id="fsRow"><span>Pantalla</span><button class="mini" id="fsTog" style="justify-self:start"></button></div>
     </div></section>
     <section id="controls" hidden>
-    <div class="touchOnly"><div class="sec">Botones táctiles</div><div class="seg" id="tzSeg"><button data-tz="s">Pequeños</button><button data-tz="m">Normales</button><button data-tz="l">Grandes</button></div></div>
+    <div class="touchOnly"><div class="sec">Botones táctiles</div><div class="seg" id="tzSeg"><button data-tz="s">Pequeños</button><button data-tz="m">Normales</button><button data-tz="l">Grandes</button></div>
+    <div class="sec">Dirección</div><div class="seg" id="swSeg"><button data-sw="0">Flechas a la izquierda</button><button data-sw="1">Flechas a la derecha</button></div><p class="sub">Los frenos y el gas van al otro lado.</p></div>
     <div class="sec keys">Teclado</div><div class="keys" id="keyList"></div><button class="mini keys" id="keyDef">Restablecer teclas</button>
     <div class="sec">Mando</div><p class="sub">Stick izquierdo o cruceta: girar · RT/R2: gas · LT/L2: freno · A o X: freno de mano · Y: volver a la pista · Start: pausa · B: atrás</p>
     </section>
@@ -623,6 +635,7 @@ img.flag{width:26px;height:19px;border-radius:3px;box-shadow:0 0 0 1px #182f4826
   <div class="card hide" id="ach"><h1>Logros</h1><p class="sub" id="achN"></p><div class="achs" id="achList"></div><button class="go" id="achBack">Volver</button></div>
 </div>
 <div id="achT" role="status"></div>
+<div id="rotate" role="alert"><div><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="22" y="8" width="20" height="36" rx="4" fill="none" stroke="currentColor" stroke-width="4"/><path d="M14 50a22 22 0 0 0 36 0" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="m44 44 6 6 2-8" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg><b>Gira el móvil</b><small>EasyRally se juega en horizontal</small></div></div>
 
 <script src="vendor/three-r128.js"></script>
 <script src="routes.js"></script>
@@ -651,7 +664,8 @@ if(!Object.hasOwn(handling,CFG.mode))CFG.mode='Sport';
 const saveCfg=()=>{try{localStorage.setItem('easyrally.cfg',JSON.stringify(CFG))}catch(e){}};
 let PQ={alta:1,media:.7,baja:.4}[CFG.q]||1;
 // tamaño de los mandos táctiles: Normales es el tamaño base; Grandes ≈ el tamaño anterior
-const applyTZ=()=>document.documentElement.style.setProperty('--tz',{s:.85,m:1,l:1.25}[CFG.tz]||1);applyTZ(); // densidad de partículas
+const steerTxt=()=>'Flechas abajo a la '+(CFG.sw?'derecha':'izquierda')+' (mantén pulsado para girar más; desliza el dedo para cambiar de lado)';
+const applyTZ=()=>{document.documentElement.style.setProperty('--tz',{s:.85,m:1,l:1.25}[CFG.tz]||1);document.body.classList.toggle('swap',!!CFG.sw)};applyTZ(); // densidad de partículas
 // capa de plataforma: la web lo hace todo en local; una envoltura nativa (Steam, móvil) puede definir window.ERNative antes de cargar
 const nativePlugins=window.Capacitor?.isNativePlatform()?window.Capacitor.Plugins:null;
 const NAT=window.ERNative||{};
@@ -662,7 +676,7 @@ const PLAT={name:NAT.name||'web',
  canFull:()=>NAT.fullscreen?true:!!(document.fullscreenEnabled||document.webkitFullscreenEnabled),
  isFull:()=>NAT.isFull?NAT.isFull():!!(document.fullscreenElement||document.webkitFullscreenElement),
  setFull:on=>{if(NAT.fullscreen)return NAT.fullscreen(on);const d=document.documentElement;
-  if(on)(d.requestFullscreen||d.webkitRequestFullscreen).call(d)?.catch?.(()=>{});else(document.exitFullscreen||document.webkitExitFullscreen).call(document)?.catch?.(()=>{})}};
+  if(on){const p=(d.requestFullscreen||d.webkitRequestFullscreen).call(d);Promise.resolve(p).then(()=>screen.orientation?.lock?.('landscape')).catch(()=>{})}else(document.exitFullscreen||document.webkitExitFullscreen).call(document)?.catch?.(()=>{})}};
 const scene=new THREE.Scene();
 scene.fog=new THREE.Fog(0xbfe6f5,90,640);
 const camera=new THREE.PerspectiveCamera(62,1,.5,3800);
@@ -1683,15 +1697,16 @@ addEventListener('keydown',e=>{if($('firstPilot').open)return;if(GP.use)padOff()
 addEventListener('keyup',e=>{if(KM[e.code])inp[KM[e.code]]=0});
 addEventListener('contextmenu',e=>e.preventDefault());
 const pad=$('pad'),knob=$('knob');let padId=null,padX=0;
-// flechas: toda la zona izquierda cuenta; el lado lo decide la posición del dedo, así se puede deslizar de una a otra
-// flecha izquierda: toda la zona izquierda; flecha derecha: botón en la esquina derecha (junto al freno)
-const arL=pad.querySelector('.arw'),arR=$('arR');
+// dirección: las dos flechas juntas en un lado. Toda la zona cuenta; el lado lo decide la posición del dedo
+// respecto al hueco entre las flechas, así se puede deslizar de una a otra sin levantarlo
+const arL=$('arL'),arR=$('arR');
 function setArrow(d){if(d)return;inp.al=inp.ar=0;arL.classList.remove('on');arR.classList.remove('on')}
-pad.addEventListener('pointerdown',e=>{if(gyroOn)return;e.preventDefault();padId=e.pointerId;try{pad.setPointerCapture(e.pointerId)}catch(_){}inp.al=1;arL.classList.add('on');ensureAudio()});
-const padUp=e=>{if(e.pointerId!==padId)return;padId=null;inp.al=0;arL.classList.remove('on')};
+function steerAt(x){const a=arL.getBoundingClientRect(),b=arR.getBoundingClientRect(),l=x<(a.right+b.left)/2;
+ inp.al=l?1:0;inp.ar=l?0:1;arL.classList.toggle('on',l);arR.classList.toggle('on',!l)}
+pad.addEventListener('pointerdown',e=>{if(gyroOn||padId!=null)return;e.preventDefault();padId=e.pointerId;try{pad.setPointerCapture(e.pointerId)}catch(_){}steerAt(e.clientX);ensureAudio()});
+pad.addEventListener('pointermove',e=>{if(e.pointerId===padId)steerAt(e.clientX)});
+const padUp=e=>{if(e.pointerId!==padId)return;padId=null;setArrow(0)};
 pad.addEventListener('pointerup',padUp);pad.addEventListener('pointercancel',padUp);
-{let id=null;arR.addEventListener('pointerdown',e=>{e.preventDefault();id=e.pointerId;try{arR.setPointerCapture(id)}catch(_){}inp.ar=1;arR.classList.add('on');ensureAudio()});
- const up=e=>{if(e.pointerId!==id)return;id=null;inp.ar=0;arR.classList.remove('on')};arR.addEventListener('pointerup',up);arR.addEventListener('pointercancel',up)}
 for(const [id,k] of [['gas','gas'],['brk','brk'],['hb','hbT']]){const b=$(id);
  b.addEventListener('pointerdown',e=>{e.preventDefault();inp[k]=1;b.classList.add('on');ensureAudio()});
  const up=()=>{inp[k]=0;b.classList.remove('on')};b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('pointerleave',up)}
@@ -1832,7 +1847,7 @@ function onTilt(e){if(e.beta==null||e.gamma==null)return;gyroSeen=true;if(!gyroO
  const sx=ux*Math.cos(a)-uy*Math.sin(a);let v=clamp(-sx/TILT_FULL,-1,1);v=Math.abs(v)<.04?0:(v-Math.sign(v)*.04)/.96;
  inp.tilt+=(v-inp.tilt)*.5}
 function showGyro(){const b=$('gTog');b.textContent=gyroOn?'Inclinar':'Flechas';b.setAttribute('aria-pressed',gyroOn);document.body.classList.toggle('tilt',gyroOn);
- $('howSteer').textContent=gyroOn?'Inclina el móvil como un volante':'Flechas abajo a cada lado (mantén pulsado para girar más)';if(gyroOn){padId=null;setArrow(0)}}
+ $('howSteer').textContent=gyroOn?'Inclina el móvil como un volante':steerTxt();if(gyroOn){padId=null;setArrow(0)}}
 function ensureGyro(cb){if(!gyroOn||gyroOK){cb&&cb(true);return}
  const D=window.DeviceOrientationEvent;if(!D){cb&&cb(false);return}
  const go=()=>{gyroOK=true;addEventListener('deviceorientation',onTilt);cb&&cb(true)};
@@ -2411,6 +2426,8 @@ function showCard(id){$('menu').classList.remove('fin');for(const c of CARDS)$(c
 function pauseGame(){if(paused||!(state==='race'||state==='count'))return;paused=true;for(const k of ['l','r','u','d','hb','gas','brk','hbT','al','ar'])inp[k]=0;
  if(ac&&ac.state==='running')ac.suspend().catch(()=>{});if(window.speechSynthesis)speechSynthesis.cancel();
  $('pInfo').textContent=(STG.daily?'Tramo del día':STG.name)+' · '+CAR.name+' · '+fmt(raceT);$('pRestart').textContent=champ?'Reiniciar este tramo':'Reiniciar tramo';showCard('pause')}
+// al girar el móvil a vertical en plena carrera, el aviso de girar tapa la pista: se pausa
+{const portrait=matchMedia('(pointer:coarse) and (orientation:portrait) and (max-width:900px)');portrait.addEventListener?.('change',e=>{if(e.matches)pauseGame()})}
 function resumeGame(){if(!paused)return;paused=false;$('menu').classList.add('hide');if(ac)ac.resume().catch(()=>{});last=performance.now()}
 function quitToMenu(){brakeRails.visible=false;paused=false;champ=null;saveStats();state='done';showPick()}
 $('bPause').onclick=()=>pauseGame();$('pCont').onclick=resumeGame;$('pQuit').onclick=quitToMenu;
@@ -2457,11 +2474,13 @@ function drawCfg(){
  $('vM').value=Math.round(CFG.vm*100);$('vE').value=Math.round(CFG.ve*100);$('vS').value=Math.round(CFG.vs*100);
  document.querySelectorAll('#baSeg button').forEach(b=>{const on=(b.dataset.ba==='1')===!!CFG.ba;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on))});
  $('baInfo').textContent=CFG.ba?'El coche frena solo antes de las curvas cerradas hasta la velocidad que canta el copiloto. Tú sigues girando y puedes frenar más.':'Frenas tú. El copiloto avisa con «Frena» cuando vas demasiado rápido para la próxima curva.';
+ document.querySelectorAll('#swSeg button').forEach(b=>{const on=(b.dataset.sw==='1')===!!CFG.sw;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on))});
  document.querySelectorAll('#tzSeg button').forEach(b=>{const on=b.dataset.tz===(CFG.tz||'m');b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on))});
  $('fsRow').classList.toggle('hide',!PLAT.canFull());$('fsTog').textContent=PLAT.isFull()?'Completa · sí':'Completa · no';
  $('keyList').innerHTML=Object.keys(KLBL).map(a=>`<span>${KLBL[a]}</span><button class="mini" data-a="${a}">${keyCap===a?'Pulsa una tecla…':CFG.keys[a].map(keyName).join(' · ')}</button>`).join('')}
 $('baSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;CFG.ba=b.dataset.ba==='1';saveCfg();drawCfg()};
 $('tzSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;CFG.tz=b.dataset.tz;saveCfg();applyTZ();drawCfg()};
+$('swSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;CFG.sw=b.dataset.sw==='1';saveCfg();applyTZ();if(!gyroOn)$('howSteer').textContent=steerTxt();drawCfg()};
 $('qSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;CFG.q=b.dataset.q;saveCfg();applyQuality();drawCfg()};
 for(const [id,k] of [['vM','vm'],['vE','ve'],['vS','vs']])$(id).oninput=e=>{CFG[k]=+e.target.value/100;saveCfg();setVol()};
 $('fsTog').onclick=()=>{PLAT.setFull(!PLAT.isFull());setTimeout(drawCfg,250)};
