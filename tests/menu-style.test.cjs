@@ -38,3 +38,7 @@ test('velo cálido en lugar del gris',()=>{const f=rules.find(r=>r.sel.includes(
  assert.ok(rules.some(r=>r.sel.includes('#menu[data-back=race]')&&/background/.test(r.body)),'falta el velo')});
 test('pausa con franjas y redibujado al cambiar tamaño',()=>{const p=html.slice(html.indexOf('id="pause"'),html.indexOf('</div>',html.indexOf('id="pause"')));assert.match(p,/class="stripes"/);
  const r=html.slice(html.indexOf('function resize('),html.indexOf('\n',html.indexOf('function resize(')));assert.match(r,/if\((frozen\|\|paused|paused\|\|frozen)\)renderer\.render\(scene,camera\)/)});
+// limpieza final
+test('ningún resto del estilo afilado en todo el CSS',()=>{const bad=rules.flatMap(r=>BAD.filter(([re])=>re.test(r.body)).map(([,w])=>r.sel+' → '+w));assert.deepEqual(bad,[])});
+test('sin letras viejas en el juego ni en vendor',()=>{assert.doesNotMatch(html,/Racing|Chakra/);
+ for(const f of ['racing-sans-one-latin.woff2','chakra-petch-500-latin.woff2','chakra-petch-700-latin.woff2','RACING-CHAKRA-OFL.txt'])assert.ok(!fs.existsSync(__dirname+'/../vendor/'+f),f)});

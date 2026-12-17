@@ -20,10 +20,6 @@
 <style>
 /* fuente y motor 3D incluidos: el juego funciona sin conexión (Fredoka: SIL OFL; three.js r128: MIT) */
 @font-face{font-family:Fredoka;font-style:normal;font-weight:300 700;font-display:swap;src:url(vendor/fredoka-latin.woff2) format('woff2')}
-/* menús arcade: Racing Sans One y Chakra Petch (SIL OFL) */
-@font-face{font-family:Racing;font-display:swap;src:url(vendor/racing-sans-one-latin.woff2) format('woff2')}
-@font-face{font-family:Chakra;font-weight:500;font-display:swap;src:url(vendor/chakra-petch-500-latin.woff2) format('woff2')}
-@font-face{font-family:Chakra;font-weight:700;font-display:swap;src:url(vendor/chakra-petch-700-latin.woff2) format('woff2')}
 /* VOICE: alegre, juguetón, de domingo por la mañana en el campo
    IDEA: tramos de rally de juguete, como dioramas de madera pintada
    PICTURE: el propio juego a pantalla completa: paisaje low-poly, polvo, coche de rally
@@ -125,7 +121,7 @@ body.swap #btns{right:auto;left:max(18px,env(safe-area-inset-left));transform-or
 .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .row2{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:6px}.go.sm{font-size:16px;padding:10px 20px;margin:4px 0}
 .card.narrow{max-width:420px}.col{display:flex;flex-direction:column;align-items:stretch;gap:2px}.col .go{margin:6px 0}
-.seg{display:flex;gap:6px}.seg button{flex:1;border:2px solid #cfd8e0;background:#fff;border-radius:12px;height:44px;font:600 16px Fredoka,sans-serif;color:var(--ink);cursor:pointer}.seg button.on{border-color:var(--ink);box-shadow:0 3px 0 rgba(29,42,58,.2)}
+.seg{display:flex;gap:6px}.seg button{flex:1;border:2px solid var(--edge);background:var(--tile);border-radius:12px;height:44px;font:600 16px Fredoka,sans-serif;color:var(--ink);cursor:pointer}.seg button.on{border-color:var(--acc)}
 .rng{display:grid;grid-template-columns:80px 1fr;align-items:center;gap:10px;margin:8px 0;text-align:left;font-weight:600}.rng input{width:100%;accent-color:var(--acc);height:28px}
 #keyList{display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center;text-align:left;margin:6px 0}#keyList .mini{min-width:120px}
 .achs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:10px 0;text-align:left}
@@ -133,24 +129,24 @@ body.swap #btns{right:auto;left:max(18px,env(safe-area-inset-left));transform-or
 #achT{position:fixed;left:50%;top:calc(max(10px,env(safe-area-inset-top)) + 8px);transform:translate(-50%,calc(-100% - 30px));opacity:0;background:var(--paper);color:var(--ink);border:2px solid var(--edge);border-radius:999px;box-shadow:0 4px 0 #dcc8a4,0 10px 24px #46280f33;padding:9px 20px;font:600 16px Fredoka,sans-serif;z-index:50;transition:transform .45s cubic-bezier(.16,1,.3,1),opacity .3s;pointer-events:none;white-space:nowrap}
 #achT.on{transform:translate(-50%,0);opacity:1}#achT small{display:block;font-weight:500;color:var(--mute)}
 .gpf,button:focus-visible,input:focus-visible{outline:4px solid var(--acc)!important;outline-offset:3px}#menu .gpf:not(:active){transform:translateY(-2px)}
-.sea{grid-column:1/-1;font-size:13px;font-weight:600;color:#5b6b7c;margin:4px 0 -2px}
-.tile{border:2px solid #e3eaf0;background:#f6f9fb;border-radius:16px;padding:8px 6px;font:inherit;color:inherit;cursor:pointer;display:grid;gap:3px;justify-items:center;min-height:44px;line-height:1.1}
+.sea{grid-column:1/-1;font-size:13px;font-weight:600;color:#9a4f2c;margin:4px 0 -2px}
+.tile{border:2px solid var(--edge);background:var(--tile);border-radius:16px;padding:8px 6px;font:inherit;color:inherit;cursor:pointer;display:grid;gap:3px;justify-items:center;min-height:44px;line-height:1.1}
 .tile.on{border-color:var(--ink);background:#fff;box-shadow:0 3px 0 rgba(29,42,58,.2)}
 .tile b{font-size:16px;font-weight:600}
 .tile small{font-size:12px;opacity:.78}
 .tile i{width:34px;height:10px;border-radius:5px;display:block}
 .desc{text-align:left;font-size:15px;min-height:2.4em}
 .stats{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;align-items:center;text-align:left;font-size:14px;margin-top:8px}
-.pips{display:flex;gap:4px}.pips span{flex:1;max-width:34px;height:9px;border-radius:5px;background:#e3eaf0}.pips span.f{background:var(--coral)}
+.pips{display:flex;gap:4px}.pips span{flex:1;max-width:34px;height:9px;border-radius:5px;background:var(--edge)}.pips span.f{background:var(--mus)}
 .opts{display:grid;gap:8px;margin:12px 0 0;text-align:left}.opt{display:flex;align-items:center;gap:8px}.opt>span{width:72px;flex:none;font-weight:600}
 .sw{display:flex;gap:8px;flex-wrap:wrap}.sw button{width:44px;height:44px;border-radius:50%;border:3px solid var(--paper);box-shadow:0 0 0 2px var(--edge);cursor:pointer}.sw button.on{box-shadow:0 0 0 3px var(--acc)}
 .card .mini{box-shadow:none;border:2px solid var(--edge)}
 .go{margin:16px 0 8px;border:0;background:#c63f20;color:#fff;font:700 22px Fredoka,sans-serif;padding:14px 44px;border-radius:999px;box-shadow:0 6px 0 #8a2a13;cursor:pointer}
 .go:active{transform:translateY(3px);box-shadow:0 3px 0 #8a2a13}
 .go:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
-.go.alt{background:#fff;color:var(--ink);box-shadow:0 6px 0 #cfd8e0;border:2px solid #cfd8e0;padding:12px 28px;font-size:18px}
+.go.alt{background:var(--tile);color:var(--ink);box-shadow:0 4px 0 var(--edge);border:2px solid var(--edge);padding:12px 28px;font-size:18px}
 .gos{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:0 12px}.gos .go.alt{margin:16px 0 8px}.gos .sub{flex-basis:100%;margin:0 0 4px;font-size:14px}
-.how{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;text-align:left;font-size:14px;margin-top:10px;background:#f2f8fb;border-radius:16px;padding:10px 14px}
+.how{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;text-align:left;font-size:14px;margin-top:10px;background:var(--tile);border-radius:16px;padding:10px 14px}
 .how b{font-weight:600;white-space:nowrap}
 table.res{margin:10px auto;border-collapse:collapse;font-size:17px}
 table.res td{padding:3px 10px;text-align:right;font-variant-numeric:tabular-nums}
@@ -168,14 +164,14 @@ table.res td:first-child{text-align:left;opacity:.7}
 @media (prefers-reduced-motion:reduce){.big,#note{transition:none}}
 /* tramo del día, medallas, retos */
 .tm{font-size:15px;line-height:1;min-height:15px}
-.tile.daily{display:flex;align-items:center;gap:12px;width:100%;text-align:left;margin-bottom:8px;background:#fff6d1;border-color:#f2c94c;padding:8px 12px}
+.tile.daily{display:flex;align-items:center;gap:12px;width:100%;text-align:left;margin-bottom:8px;background:var(--teal);border-color:var(--teal);color:var(--onAcc);padding:8px 12px}
 .tile.daily.on{border-color:var(--ink);background:#ffefb0}
 .tile.daily>span:nth-child(2){flex:1;display:grid;gap:2px}
 .dn{display:grid;place-items:center;width:46px;height:46px;flex:none;border-radius:12px;background:#fff;box-shadow:0 2px 0 #e0b93a;font-weight:700;font-size:20px;line-height:1}
 .dn small{font-size:11px;text-transform:uppercase;letter-spacing:.06em;opacity:1}
 .tile.daily .tm{font-size:22px;min-width:22px}
 .chal{display:block;width:100%;border:0;background:var(--ink);color:#fff;border-radius:16px;padding:10px 14px;font:inherit;font-size:15px;text-align:left;margin:10px 0 0;cursor:pointer;line-height:1.3}
-.chal b{color:var(--sun);font-weight:600}.chal.hide{display:none}
+.chal b{color:var(--accD);font-weight:600}.chal.hide{display:none}
 .chal:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
 .medal{display:grid;place-items:center;width:78px;height:78px;margin:0 auto 6px;border-radius:50%;background:var(--gold);color:var(--ink);font:700 18px Fredoka,sans-serif;box-shadow:inset 0 0 0 5px #fff6;animation:mp .5s cubic-bezier(.16,1,.3,1)}.medal.m2{background:var(--silver)}.medal.m3{background:var(--bronze)}
 @keyframes mp{from{transform:scale(.2) rotate(-20deg);opacity:0}}
@@ -245,8 +241,9 @@ img.flag{width:26px;height:19px;border-radius:3px;box-shadow:0 0 0 1px #182f4826
 #pick .bar button.on{background:var(--tile);color:var(--ink);box-shadow:0 3px 0 #dcc8a4}
 @media(max-height:520px) and (orientation:landscape){
  #menu .hub#home{display:grid;grid-template-columns:32% 68%;max-width:860px}
- .hero{padding:12px}.hubBody{padding:12px}.routes button{min-height:56px;padding:8px}
+ .hero{padding:12px}.hubBody{padding:10px 12px}.routes{gap:7px;margin:4px 0 7px}.routes button{min-height:50px;padding:7px 10px}
  #home h1{font-size:36px}
+ .hub .launch{padding:10px;margin-bottom:6px;font-size:19px}#today{padding:9px}.hub .bar{margin:6px 0 0}.hub .bar button{padding:7px 6px}
 }
 
 #boards [hidden]{display:none!important}
@@ -341,7 +338,7 @@ img.flag{width:26px;height:19px;border-radius:3px;box-shadow:0 0 0 1px #182f4826
 /* ================= MENÚ «FOLLETO DE LOS 70» =================
    papel crema, naranja tostado, mostaza y verde azulado; letra Fredoka, esquinas redondeadas y botones
    en píldora con sombra sólida; las tres franjas como firma. La interfaz de la carrera no cambia */
-#menu{--yel:#ffd21a;--red:#e3261c;--sky:#3fd8ff;--pan:#0c1d39;--pan2:#14305a; /* restos del estilo viejo para las pantallas aún sin pasar */
+#menu{
  font-family:Fredoka,system-ui,sans-serif;color:var(--ink);
  background:#efe1c6;
  gap:18px;flex-wrap:wrap;justify-content:center;align-items:flex-start}
