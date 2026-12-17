@@ -2001,7 +2001,7 @@ function makeEngine(ctx,out,noiseBuf){const E0=ENG.trueno,g=(v)=>{const n=ctx.cr
 function ensureAudio(){
  if(state==='menu'||paused)return;
  if(ac){if(ac.state==='suspended')ac.resume().catch(()=>{});return}
- try{ac=new (window.AudioContext||window.webkitAudioContext)();master=ac.createGain();engBus=ac.createGain();sfxBus=ac.createGain();engBus.connect(master);sfxBus.connect(master);carFx=ac.createGain();carFx.connect(sfxBus);setVol();const comp=ac.createDynamicsCompressor();comp.threshold.value=-10;comp.knee.value=10;comp.ratio.value=4;comp.attack.value=.004;comp.release.value=.2;master.connect(comp);comp.connect(ac.destination);
+ try{ac=new (window.AudioContext||window.webkitAudioContext)();master=ac.createGain();engBus=ac.createGain();sfxBus=ac.createGain();engBus.connect(master);sfxBus.connect(master);carFx=ac.createGain();carFx.connect(sfxBus);setVol();const comp=ac.createDynamicsCompressor();comp.threshold.value=-10;comp.knee.value=10;comp.ratio.value=4;comp.attack.value=.004;comp.release.value=.2;master.connect(comp);const lim=softLimiter(ac);comp.connect(lim.in);lim.out.connect(ac.destination);
   const buf=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate),d=buf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
   eng=makeEngine(ac,engBus,buf);const ns=ac.createBufferSource();ns.buffer=buf;ns.loop=true;nf=ac.createBiquadFilter();nf.type='bandpass';nf.frequency.value=900;nf.Q.value=.6;ng=ac.createGain();ng.gain.value=0;ns.connect(nf);nf.connect(ng);ng.connect(carFx);wf=ac.createBiquadFilter();wf.type='lowpass';wf.frequency.value=480;wg=ac.createGain();wg.gain.value=0;ns.connect(wf);wf.connect(wg);wg.connect(carFx);ns.start()}catch(e){ac=null}}
 
@@ -2045,8 +2045,12 @@ function freeze(on){$('c').classList.toggle('frozen',on);$('fx').classList.toggl
 // sonido del coche que se aleja: baja con la distancia y a los 3 s ya no queda nada
 function finAudio(){if(!ac||!FINV)return;const d=Math.hypot(S.x-FINV.p.x,S.z-FINV.p.z),k=clamp(1-(d-10)/70,0,1)*clamp(1-(FINV.t-2.2)/.8,0,1),now=ac.currentTime;
  engBus.gain.setTargetAtTime(CFG.ve*k*k,now,.08);carFx.gain.setTargetAtTime(k*k*.6,now,.08)}
+// limitador suave: lineal hasta 0,8 y luego satura con curva hasta 0,98 como mucho; nunca recorta en seco
+function softLimiter(ctx){const pre=ctx.createGain(),ws=ctx.createWaveShaper(),n=8192,cv=new Float32Array(n);pre.gain.value=.25; // la curva cubre ±4 de entrada
+ for(let i=0;i<n;i++){const u=(i/(n-1)*2-1)*4,a=Math.abs(u);cv[i]=Math.sign(u)*(a<.8?a:.8+.18*Math.tanh((a-.8)/.18))}
+ ws.curve=cv;ws.oversample='2x';pre.connect(ws);return {in:pre,out:ws}}
 function setVol(){if(!ac)return;master.gain.value=muted||state==='menu'?0:MV*CFG.vm;engBus.gain.value=CFG.ve;sfxBus.gain.value=CFG.vs}
-function beep(f,len=.15){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(.25,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+len);o.connect(g);g.connect(sfxBus);o.start();o.stop(ac.currentTime+len)}
+function beep(f,len=.15){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(0,ac.currentTime);g.gain.linearRampToValueAtTime(.25,ac.currentTime+.005);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+len);o.connect(g);g.connect(sfxBus);o.start();o.stop(ac.currentTime+len)}
 function thump(){if(FINV)return;PLAT.haptic(40,.7);rumble(.8,.5,160);if(!ac)return;const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.setValueAtTime(120,ac.currentTime);o.frequency.exponentialRampToValueAtTime(40,ac.currentTime+.2);g.gain.setValueAtTime(.5,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.25);o.connect(g);g.connect(sfxBus);o.start();o.stop(ac.currentTime+.3)}
 // público en la meta: ovación de aplausos y vítores sintetizados (voces "¡eeeh!"/"¡uooo!" con formantes).
 // Aplauso: ~70 personas, cada una con su ritmo (3-5 palmadas/s, con pequeñas irregularidades) y su "timbre" de manos
@@ -2082,7 +2086,14 @@ function crowdFinish(){if(!ac||!mkCrowd())return;const now=ac.currentTime;if(cro
  cheer(1,-.4,now+.1);cheer(1,.4,now+.3);cheer(.7,0,now+1.4)}
 function crowdReset(){if(ac)mkCrowd();if(crowd&&crowd.src){try{crowd.src.stop()}catch(e){}crowd.src=null}}
 // petardazo del escape: solo en carrera (en meta el coche sigue solo cambiando de marcha y no debe oírse)
-function pop(){if(!ac||state!=='race')return;const now=ac.currentTime;for(let k=0;k<2+(rnd()*2|0);k++){const o=ac.createOscillator(),g=ac.createGain(),t0=now+k*.06+rnd()*.03;o.type='square';o.frequency.setValueAtTime(70+rnd()*40,t0);o.frequency.exponentialRampToValueAtTime(30,t0+.05);g.gain.setValueAtTime(.0001,now);g.gain.setValueAtTime(.32,t0);g.gain.exponentialRampToValueAtTime(.001,t0+.06);o.connect(g);g.connect(sfxBus);o.start(t0);o.stop(t0+.08)}}
+let popB=null;
+function pop(){if(!ac||state!=='race')return;const now=ac.currentTime;
+ if(!popB){popB=ac.createBuffer(1,ac.sampleRate*.12|0,ac.sampleRate);const d=popB.getChannelData(0);for(let k=0;k<d.length;k++)d[k]=Math.random()*2-1}
+ for(let k=0;k<2+(rnd()*2|0);k++){const t0=now+.01+k*(.05+rnd()*.04),a=.13+rnd()*.06,s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain(),o=ac.createOscillator(),og=ac.createGain();
+  s.buffer=popB;f.type='lowpass';f.frequency.setValueAtTime(900+rnd()*500,t0);f.frequency.exponentialRampToValueAtTime(260,t0+.05);
+  g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(a,t0+.002);g.gain.exponentialRampToValueAtTime(.001,t0+.07);s.connect(f);f.connect(g);g.connect(sfxBus);s.start(t0);s.stop(t0+.09);
+  o.type='sine';o.frequency.setValueAtTime(85+rnd()*25,t0);o.frequency.exponentialRampToValueAtTime(42,t0+.06);og.gain.setValueAtTime(0,t0);og.gain.linearRampToValueAtTime(a*1.3,t0+.003);og.gain.exponentialRampToValueAtTime(.001,t0+.08);
+  o.connect(og);og.connect(sfxBus);o.start(t0);o.stop(t0+.09)}}
 const GEARS=[0,38,68,98,128,160,999];
 function updAudio(thr){if(!ac)return;const C=CAR,gs=C.v/52,kmh=Math.abs(S.vf)*3.6/gs;let g=0;while(kmh>GEARS[g+1])g++;
  // vueltas de 0 (ralentí) a 1 (corte): en primera barre casi todo; en las demás dependen de cuánto gas llevas
@@ -2992,7 +3003,7 @@ function frame(now){requestAnimationFrame(frame);let dt=Math.min(.05,(now-last)/
  // escape: humo al acelerar y petardeo al soltar gas a muchas vueltas
  {car.localToWorld(_v.copy(exhL));const thrN=state==='race'?S.thrA||0:Math.max(inp.u,inp.gas,inp.gpU);
   if(rnd()<(.12+thrN*.45)*dt*60)puff(_v.x,_v.y,_v.z,-fx*(3+thrN*4)*4,-fz*(3+thrN*4)*4,.55+thrN*.5,CAR.id==='clasico'?0x6e6e72:0x9a9ca2,1.6,.4+rnd()*.5,.45);
-  if(state==='race'&&cam.thr&&!thrN&&spd>16&&rnd()<.55){pop();flame(1)}
+  if(state==='race'&&cam.thr&&!thrN&&spd>16&&rnd()<(eng&&eng.wkOK?.2:.55)){pop();flame(1)}
   if(exFn>0){if(state!=='menu'||rnd()<.5)puff(_v.x-fx*.5,_v.y+.05,_v.z-fz*.5,-fx*10*exFn+S.vx*.3,-fz*10*exFn+S.vz*.3,.45+exFn*.35,0x4a4a4e,2.2,.5+rnd()*.4,.4);exFn=0}
   cam.thr=thrN}
  updDust(dt);updDebris(dt);updBlades(dt);updRipples(dt);updWeather(t);updFans(t);updAmb(dt,t);if(clouds)clouds.rotation.y+=dt*.004;
