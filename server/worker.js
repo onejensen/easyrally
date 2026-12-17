@@ -54,9 +54,44 @@ export class RallyBoard extends DurableObject {
     PRIMARY KEY(id,stage,car,mode,month));
    CREATE INDEX IF NOT EXISTS expiry ON starts(ts);
    CREATE INDEX IF NOT EXISTS times ON scores(mode,stage,ms);`);
-  this.stats={rowsRead:0};
+  this.stats={rowsRead:0,rowsWritten:0};
   this.migrate(Date.now());
-  this.reset()
+  this.reset();
+  this.seenDay=0;this.seenIds=new Set();
+  ctx.blockConcurrencyWhile(async()=>{if(await ctx.storage.getAlarm()==null)await ctx.storage.setAlarm(RallyBoard.next3(Date.now()))})
+ }
+ // ---------- mantenimiento ----------
+ static next3(now){const d=new Date(now),t=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate(),3);return t>now?t:t+86400000}
+ async alarm(){
+  this.cleanup(Date.now());
+  await this.ctx.storage.setAlarm(RallyBoard.next3(Date.now()))
+ }
+ // Actividad: seen se escribe como mucho una vez por día UTC y piloto
+ touch(id,now){
+  const d=day(new Date(now));
+  if(d!==this.seenDay){this.seenDay=d;this.seenIds.clear()}
+  if(this.seenIds.has(id))return;
+  this.seenIds.add(id);
+  this.q('UPDATE pilots SET seen=? WHERE id=?',now,id)
+ }
+ cleanup(now){
+  const count=(s,...args)=>this.q(s+' RETURNING 1',...args).length;
+  const out={};
+  this.ctx.storage.transactionSync(()=>{
+   out.starts=count('DELETE FROM starts WHERE ts<?',now-1800000);
+   const idle=now-365*86400000,gone='(SELECT id FROM pilots WHERE seen<?)';
+   this.q('DELETE FROM scores WHERE id IN '+gone,idle);
+   this.q('DELETE FROM starts WHERE id IN '+gone,idle);
+   this.q('DELETE FROM reports WHERE target IN '+gone+' OR reporter IN '+gone,idle,idle);
+   out.pilots=count('DELETE FROM pilots WHERE seen<?',idle);
+   out.daily=count("DELETE FROM scores WHERE stage GLOB 'd[0-9]*' AND stage<?",'d'+day(new Date(now-2*86400000)));
+   // Meses pasados: por coche, tramo y modo queda el mejor tiempo (en empate, el del mes más antiguo)
+   out.collapsed=count(`DELETE FROM scores WHERE month<?1 AND EXISTS(SELECT 1 FROM scores o
+    WHERE o.id=scores.id AND o.stage=scores.stage AND o.car=scores.car AND o.mode=scores.mode AND o.month<?1
+    AND (o.ms<scores.ms OR (o.ms=scores.ms AND o.month<scores.month)))`,new Date(now).toISOString().slice(0,7))
+  });
+  this.reset();
+  return out
  }
  // ---------- memoria ----------
  // Clasificaciones servidas desde memoria: la base solo se lee al cargar una lista.
@@ -192,7 +227,7 @@ export class RallyBoard extends DurableObject {
   })
  }
  // Todas las consultas pasan por aquí para contar las filas leídas.
- q(s,...args){const c=this.sql.exec(s,...args),rows=c.toArray();this.stats.rowsRead+=c.rowsRead;return rows}
+ q(s,...args){const c=this.sql.exec(s,...args),rows=c.toArray();this.stats.rowsRead+=c.rowsRead;this.stats.rowsWritten+=c.rowsWritten;return rows}
  alias(p){return p.hidden||p.banned?HIDDEN_ALIAS:p.alias}
  admin(b){
   const env=this.env||{};
@@ -200,6 +235,7 @@ export class RallyBoard extends DurableObject {
   const dev=env.DEV_TOOLS==='1';
   if(dev&&b.action==='seed'){
    this.ctx.storage.transactionSync(()=>{
+    if(b.wipe)for(const t of ['pilots','starts','scores','reports'])this.q('DELETE FROM '+t);
     for(const p of b.pilots||[])this.q(`INSERT OR REPLACE INTO pilots(id,alias,country,seen,created,hidden,banned) VALUES(?,?,?,?,?,?,?)`,
      p.id,p.alias,p.country,p.seen??Date.now(),p.created??Date.now(),p.hidden?1:0,p.banned?1:0);
     for(const r of b.scores||[])this.q('INSERT OR REPLACE INTO scores VALUES(?,?,?,?,?,?,?)',r.id,r.stage,r.car,r.mode,r.month,r.ms,JSON.stringify(r.trace||[]))
@@ -207,7 +243,8 @@ export class RallyBoard extends DurableObject {
    this.reset();
    return reply({ok:true})
   }
-  if(dev&&b.action==='stats'){const s={...this.stats};this.stats.rowsRead=0;return reply(s)}
+  if(dev&&b.action==='stats'){const s={...this.stats};this.stats.rowsRead=this.stats.rowsWritten=0;return reply(s)}
+  if(dev&&b.action==='cleanup'&&Number.isFinite(b.now))return reply(this.cleanup(b.now));
   return bad()
  }
  async fetch(req){
@@ -223,6 +260,7 @@ export class RallyBoard extends DurableObject {
    id=Array.from(new Uint8Array(hash,0,6),n=>n.toString(16).padStart(2,'0')).join('').toUpperCase()
   }
   const now=new Date(),month=now.toISOString().slice(0,7),today=daily(day(now));
+  if(id)this.touch(id,now.getTime());
   const {stage,car,mode}=b,st=stage===today.id?today:stages.find(s=>s.id===stage);
   const query=(s,...args)=>this.q(s,...args);
   if(op==='friends'){

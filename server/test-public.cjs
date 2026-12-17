@@ -5,7 +5,8 @@ const assert=require('node:assert/strict');
 require('../routes.js');
 const {stages,genPath,day,daily}=RallyRoutes;
 const BASE='http://127.0.0.1:8794/api/v1/',ADMIN='test-admin';
-async function call(op,body,ok=true,client='t'){
+let CLIENT='t';
+async function call(op,body,ok=true,client=CLIENT){
  const res=await fetch(BASE+op,{method:'POST',headers:{'Content-Type':'application/json','X-Test-Client':client},body:JSON.stringify(body)});
  const value=await res.json();
  if(ok===true||ok===false)assert.equal(res.ok,ok,op+' '+res.status+' '+value.error);
@@ -18,7 +19,9 @@ const stats=()=>admin('stats');
 const key=()=>crypto.randomUUID().replaceAll('-','').repeat(2);
 const idOf=k=>require('node:crypto').createHash('sha256').update(k).digest('hex').slice(0,12).toUpperCase();
 const thisMonth=()=>new Date().toISOString().slice(0,7);
-const prevMonth=()=>{const d=new Date();d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()-1);return d.toISOString().slice(0,7)};
+const monthsAgo=n=>{const d=new Date();d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()-n);return d.toISOString().slice(0,7)};
+const prevMonth=()=>monthsAgo(1);
+const DAY=86400000;
 function trace(st,ms){
  const p=genPath(st),xs=p.map(c=>c[0]),zs=p.map(c=>c[1]),cx=(Math.max(...xs)+Math.min(...xs))/2,cz=(Math.max(...zs)+Math.min(...zs))/2;
  const a=[];
@@ -54,8 +57,9 @@ function dataset(){
 const blocks={
  async memoria(){
   const D=dataset();await seed({pilots:D.pilots,scores:D.scores});
+  let n=0;
   const same=async body=>{
-   const mem=await call('board',body),sql=await call('board',{...body,legacy:true});
+   const c='m'+(n++),mem=await call('board',body,true,c),sql=await call('board',{...body,legacy:true},true,c);
    assert.deepEqual(mem,sql,JSON.stringify(body));return mem
   };
   for(const stage of ['fin','fin2','league'])for(const mode of ['Sport','Pro'])for(const car of ['','trueno'])
@@ -98,6 +102,30 @@ const blocks={
   await call('finish',runners[1].run);
   assert.equal((await same({...body,key:runners[1].run.key})).mine.ms,runners[1].run.ms);
  },
+ async limpieza(){
+  const now=Date.now(),[ka,kb]=[key(),key()],[A,B]=[ka,kb].map(idOf);
+  const old='d'+day(new Date(now-5*DAY)),today=daily(day(new Date(now))).id;
+  const row=(stage,month,ms)=>({id:B,stage,car:'trueno',mode:'Sport',month,ms,trace:[ms]});
+  await seed({wipe:true,
+   pilots:[{id:A,alias:'Dormido',country:'ES',seen:now-400*DAY,created:now-500*DAY},{id:B,alias:'Activo',country:'FI',seen:now-3*DAY,created:now-90*DAY}],
+   scores:[{id:A,stage:'fin',car:'trueno',mode:'Sport',month:thisMonth(),ms:70000},
+    row('fin',monthsAgo(3),80000),row('fin',monthsAgo(2),78000),row('fin',monthsAgo(1),79000),row('fin',thisMonth(),82000),
+    row(old,thisMonth(),90000),row(today,thisMonth(),91000)]});
+  // la actividad se escribe una vez por día y piloto
+  await stats();await call('board',{stage:'fin',mode:'Sport',car:'',country:'',friends:null,key:kb});
+  assert.ok((await stats()).rowsWritten>0,'primera vista del día escribe seen');
+  await call('board',{stage:'fin',mode:'Sport',car:'',country:'',friends:null,key:kb});
+  assert.equal((await stats()).rowsWritten,0,'segunda vista del día no escribe');
+  const r=await admin('cleanup',{now});
+  assert.deepEqual(r,{starts:0,pilots:1,daily:1,collapsed:2});
+  assert.deepEqual((await call('friends',{ids:[A,B]})).pilots.map(p=>p.id),[B],'el inactivo desaparece');
+  const fin=await call('board',{stage:'fin',mode:'Sport',car:'',country:'',friends:null,key:kb});
+  assert.deepEqual(fin.rows.map(x=>[x.id,x.ms]),[[B,78000]],'queda el mejor de los meses pasados');
+  assert.deepEqual((await call('ghost',{stage:'fin',mode:'Sport',car:'trueno',rival:B})).trace,[78000]);
+  const league=await call('board',{stage:'league',mode:'Sport',car:'',country:'',friends:null,key:kb});
+  assert.equal(league.mine.stages,1,'la fila del mes actual sigue');
+  assert.equal((await call('board',{stage:today,mode:'Sport',car:'',country:'',friends:null,key:kb})).mine.ms,91000,'el reto de hoy sigue');
+ },
  async filtro(){
   const r=await call('profile',{key:key(),alias:'Cabron_9',country:'ES'},false);
   assert.equal(r.error,'Ese apodo no está permitido. Elige otro.');
@@ -108,6 +136,6 @@ const blocks={
  const pick=process.argv.slice(2);
  for(const [name,fn] of Object.entries(blocks)){
   if(pick.length&&!pick.includes(name))continue;
-  await fn();console.log('PASS '+name)
+  CLIENT=name;await fn();console.log('PASS '+name)
  }
 })().catch(e=>{console.error(e);process.exit(1)})
