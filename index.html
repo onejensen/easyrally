@@ -1407,14 +1407,14 @@ function buildStage(k){
   o.position.set(p.x,p.y+.06,p.z);o.scale.set(p.s,1,p.s*.9)});if(m)m.userData.ns=true};
  const sideP=(i,side,off)=>[PX[i]+TZ[i]*side*off,PZ[i]-TX[i]*side*off];
  // árboles
- {const T={pine:[],snowpine:[],birch:[],round:[],olive:[],acacia:[]},kinds=Object.keys(STG.trees);
+ {const T={pine:[],snowpine:[],birch:[],round:[],olive:[],acacia:[],cactus:[]},kinds=Object.keys(STG.trees);
   const pick=()=>{let r=rnd(),a=0;for(const k of kinds){a+=STG.trees[k];if(r<a)return k}return kinds[0]};
   const plant=(x,z)=>{if(Math.abs(x)>HALF-40||Math.abs(z)>HALF-40)return;if(trackNear(x,z,W/2+5.5)>=0)return;const y=gY(x,z);if(WL>-1e8&&y<WL+.5)return;
    const k=pick(),s=(k==='acacia'?1:.8)+rnd()*.8;T[k].push({x,z,y,s,r:rnd()*6});addOb(x,z,(k==='acacia'?.35:.7)*s)};
   const nNear=Math.round(STG.len*.26*STG.td),nFar=Math.min(1700,Math.round(700*STG.td*(HALF/1150)**2));
   for(let k=0;k<nNear;k++){const i=rnd()*N|0,side=rnd()<.5?-1:1,[x,z]=sideP(i,side,W/2+6+Math.pow(rnd(),1.6)*55);plant(x,z)}
   for(let k=0;k<nFar;k++)plant((rnd()-.5)*(HALF*2-200),(rnd()-.5)*(HALF*2-200));
-  {const L=[];for(const k in T)for(const p of T[k])L.push({x:p.x,z:p.z,y:p.y,s:p.s*(k==='acacia'?3.6:k==='birch'?1.9:k==='olive'?2.6:2.5),r:p.r});aoBlobs(L)}
+  {const L=[];for(const k in T)for(const p of T[k])L.push({x:p.x,z:p.z,y:p.y,s:p.s*(k==='acacia'?3.6:k==='birch'?1.9:k==='olive'?2.6:k==='cactus'?1.4:2.5),r:p.r});aoBlobs(L)}
   const brown=()=>std(0x8a5a3b),cone=()=>{
    // Dos pisos de ramas con borde irregular en la misma malla instanciada.
    const g=new THREE.LatheGeometry([[0,-.44],[1,-.5],[.45,-.03],[.77,-.13],[0,.5]].map(v=>new THREE.Vector2(...v)),9);
@@ -1443,7 +1443,13 @@ function buildStage(k){
   inst(new THREE.DodecahedronGeometry(1,0),std(0xffffff),T.olive,(p,o)=>{o.rotation.y=p.r;o.position.set(p.x,p.y+2.1*p.s,p.z);o.scale.set(2.3*p.s,1.3*p.s,2.1*p.s)},(p,i)=>oc[i%3]);
   const ac=[0x6f8f3a,0x7f9a45,0x5f7f35].map(c=>new THREE.Color(c));
   inst(new THREE.CylinderGeometry(.12,.2,1,5),std(0x6b5440),T.acacia,(p,o)=>{o.position.set(p.x,p.y+1.8*p.s,p.z);o.scale.set(p.s,3.6*p.s,p.s)});
-  inst(new THREE.CylinderGeometry(1,.75,.5,8),std(0xffffff),T.acacia,(p,o)=>{o.rotation.y=p.r;o.position.set(p.x,p.y+3.8*p.s,p.z);o.scale.set(3.4*p.s,p.s,3.2*p.s)},(p,i)=>ac[i%3])}
+  inst(new THREE.CylinderGeometry(1,.75,.5,8),std(0xffffff),T.acacia,(p,o)=>{o.rotation.y=p.r;o.position.set(p.x,p.y+3.8*p.s,p.z);o.scale.set(3.4*p.s,p.s,3.2*p.s)},(p,i)=>ac[i%3]);
+  // cactus: columna con dos brazos en codo; el lado de cada brazo sale del ángulo propio de cada planta
+  const cc=[0x4f8a45,0x5f9a4f,0x467d3e].map(c=>new THREE.Color(c)),cg=std(0xffffff),arm=(p,sg,h)=>[Math.cos(p.r)*sg,Math.sin(p.r)*sg,h];
+  inst(new THREE.CylinderGeometry(.34,.4,1,7),cg,T.cactus,(p,o)=>{o.position.set(p.x,p.y+2*p.s,p.z);o.scale.set(p.s,4*p.s,p.s)},(p,i)=>cc[i%3]);
+  for(const [sg,h,up] of [[1,1.7,1.3],[-1,2.4,1]]){
+   inst(new THREE.CylinderGeometry(.2,.22,1,6),cg,T.cactus,(p,o)=>{const [dx,dz]=arm(p,sg);o.position.set(p.x+dx*.55*p.s,p.y+h*p.s,p.z+dz*.55*p.s);o.rotation.set(0,-p.r,Math.PI/2);o.scale.set(p.s,.8*p.s,p.s)},(p,i)=>cc[(i+1)%3]);
+   inst(new THREE.CylinderGeometry(.22,.24,1,6),cg,T.cactus,(p,o)=>{const [dx,dz]=arm(p,sg);o.position.set(p.x+dx*.95*p.s,p.y+(h+up/2)*p.s,p.z+dz*.95*p.s);o.scale.set(p.s,up*p.s,p.s)},(p,i)=>cc[(i+1)%3])}}
  // rocas
  {const R=Math.round(LEN/14*STG.rockK),L=[],rcl=[0,.06,-.06].map(d=>new THREE.Color(STG.rock).offsetHSL(0,0,d));
   for(let k=0;k<R;k++){const i=rnd()*N|0,side=rnd()<.5?-1:1,near=STG.deco==='rocks'&&rnd()<.5,[x,z]=sideP(i,side,W/2+(near?1.6:2.4)+rnd()*(near?2.5:10)),s=.4+rnd()*(near?1.1:.9);
@@ -2293,9 +2299,9 @@ function showPick(){rivalTrace=null;const wasTour=career;home();if(wasTour)serie
 
 // ---------- menú ----------
 const km=m=>(m/1000).toFixed(1).replace('.',',')+' km';
-const countries={fin:['fi','Finlandia'],mon:['mc','Mónaco'],sue:['se','Suecia'],cer:['it','Italia'],ken:['ke','Kenia'],gal:['gb-wls','Gales'],por:['pt','Portugal'],cor:['fr','Francia'],nor:['no','Noruega'],arg:['ar','Argentina'],gre:['gr','Grecia'],aus:['au','Australia']};
+const countries={fin:['fi','Finlandia'],mon:['mc','Mónaco'],sue:['se','Suecia'],cer:['it','Italia'],ken:['ke','Kenia'],gal:['gb-wls','Gales'],por:['pt','Portugal'],cor:['fr','Francia'],nor:['no','Noruega'],arg:['ar','Argentina'],gre:['gr','Grecia'],aus:['au','Australia'],mex:['mx','México'],jpn:['jp','Japón'],est:['ee','Estonia'],cat:['es-ct','Cataluña']};
 function flag(st){
- const [code,name]=countries[(st.base||st).id];
+ const b=st.base||st,[code,name]=countries[b.rally||b.id];
  return `<img class="flag" src="vendor/flags/${code}.svg" alt="${name}" title="${name}">`
 }
 const difficulty={chispa:0,trueno:1,clasico:2,furia:3,halcon:2,pulga:1};
