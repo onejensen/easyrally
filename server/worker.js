@@ -1,5 +1,6 @@
 import {DurableObject} from 'cloudflare:workers';
 import '../routes.js';
+import {offensive,HIDDEN_ALIAS} from './moderation.mjs';
 const {day,stages,daily,genPath}=globalThis.RallyRoutes;
 const cars={chispa:45,trueno:52,clasico:47,furia:58,halcon:53,pulga:46,lince:46,bisonte:51,ciclon:52,cometa:54,relampago:55,granizo:55};
 const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'Content-Type','Access-Control-Allow-Methods':'POST, OPTIONS','Cache-Control':'no-store'};
@@ -52,13 +53,53 @@ export class RallyBoard extends DurableObject {
    CREATE TABLE IF NOT EXISTS scores(id TEXT,stage TEXT,car TEXT,mode TEXT,month TEXT,ms INTEGER,trace TEXT,
     PRIMARY KEY(id,stage,car,mode,month));
    CREATE INDEX IF NOT EXISTS expiry ON starts(ts);
-   CREATE INDEX IF NOT EXISTS times ON scores(mode,stage,ms);`)
+   CREATE INDEX IF NOT EXISTS times ON scores(mode,stage,ms);`);
+  this.stats={rowsRead:0};
+  this.migrate(Date.now())
+ }
+ // Las bases que ya existen y las nuevas pasan por los mismos pasos. Nunca se borran datos.
+ migrate(now){
+  this.ctx.storage.transactionSync(()=>{
+   const cols=this.sql.exec('PRAGMA table_info(pilots)').toArray().map(c=>c.name);
+   for(const [c,t] of [['seen','INTEGER'],['created','INTEGER'],['hidden','INTEGER DEFAULT 0'],['banned','INTEGER DEFAULT 0']])
+    if(!cols.includes(c))this.sql.exec(`ALTER TABLE pilots ADD COLUMN ${c} ${t}`);
+   this.sql.exec('UPDATE pilots SET seen=? WHERE seen IS NULL',now);
+   this.sql.exec('UPDATE pilots SET created=? WHERE created IS NULL',now);
+   this.sql.exec(`CREATE TABLE IF NOT EXISTS reports(target TEXT,reporter TEXT,ts INTEGER,PRIMARY KEY(target,reporter));
+    CREATE INDEX IF NOT EXISTS months ON scores(month);
+    CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY,v)`);
+   const v=this.sql.exec("SELECT v FROM meta WHERE k='schema'").toArray()[0]?.v||1;
+   if(v<2){
+    for(const p of this.sql.exec('SELECT id,alias FROM pilots').toArray())
+     if(offensive(p.alias))this.sql.exec('UPDATE pilots SET hidden=1 WHERE id=?',p.id);
+    this.sql.exec("INSERT OR REPLACE INTO meta VALUES('schema',2)")
+   }
+  })
+ }
+ // Todas las consultas pasan por aquí para contar las filas leídas.
+ q(s,...args){const c=this.sql.exec(s,...args),rows=c.toArray();this.stats.rowsRead+=c.rowsRead;return rows}
+ alias(p){return p.hidden||p.banned?HIDDEN_ALIAS:p.alias}
+ admin(b){
+  const env=this.env||{};
+  if(!env.ADMIN_KEY||b.admin!==env.ADMIN_KEY)return reply({error:'No autorizado'},403);
+  const dev=env.DEV_TOOLS==='1';
+  if(dev&&b.action==='seed'){
+   this.ctx.storage.transactionSync(()=>{
+    for(const p of b.pilots||[])this.q(`INSERT OR REPLACE INTO pilots(id,alias,country,seen,created,hidden,banned) VALUES(?,?,?,?,?,?,?)`,
+     p.id,p.alias,p.country,p.seen??Date.now(),p.created??Date.now(),p.hidden?1:0,p.banned?1:0);
+    for(const r of b.scores||[])this.q('INSERT OR REPLACE INTO scores VALUES(?,?,?,?,?,?,?)',r.id,r.stage,r.car,r.mode,r.month,r.ms,JSON.stringify(r.trace||[]))
+   });
+   return reply({ok:true})
+  }
+  if(dev&&b.action==='stats'){const s={...this.stats};this.stats.rowsRead=0;return reply(s)}
+  return bad()
  }
  async fetch(req){
   let b;
   try{b=await req.json()}catch{return bad()}
   if(!b||typeof b!=='object')return bad();
   const op=new URL(req.url).pathname.split('/').pop();
+  if(op==='admin')return this.admin(b);
   let id='';
   if(b.key){
    if(typeof b.key!=='string'||!/^[a-f0-9]{64}$/.test(b.key))return bad();
@@ -67,10 +108,11 @@ export class RallyBoard extends DurableObject {
   }
   const now=new Date(),month=now.toISOString().slice(0,7),today=daily(day(now));
   const {stage,car,mode}=b,st=stage===today.id?today:stages.find(s=>s.id===stage);
-  const query=(s,...args)=>this.sql.exec(s,...args).toArray();
+  const query=(s,...args)=>this.q(s,...args);
   if(op==='friends'){
    if(!Array.isArray(b.ids)||!b.ids.length||b.ids.length>30||!b.ids.every(code))return bad();
-   return reply({pilots:query('SELECT id,alias,country FROM pilots WHERE id IN ('+b.ids.map(()=>'?').join(',')+')',...b.ids)})
+   return reply({pilots:query('SELECT id,alias,country,hidden,banned FROM pilots WHERE id IN ('+b.ids.map(()=>'?').join(',')+')',...b.ids)
+    .map(p=>({id:p.id,alias:this.alias(p),country:p.country}))})
   }
   if(op==='remove'&&id){
    this.ctx.storage.transactionSync(()=>{for(const t of ['pilots','starts','scores'])query('DELETE FROM '+t+' WHERE id=?',id)});
@@ -78,7 +120,9 @@ export class RallyBoard extends DurableObject {
   }
   if(op==='profile'&&id){
    if(!country(b.country)||typeof b.alias!=='string'||!/^([\p{L}\p{N}_-]){3,18}$/u.test(b.alias))return bad('Usa de 3 a 18 letras, números, guiones o guiones bajos.');
-   query('INSERT OR REPLACE INTO pilots VALUES(?,?,?)',id,b.alias,b.country);
+   if(offensive(b.alias))return bad('Ese apodo no está permitido. Elige otro.');
+   query(`INSERT INTO pilots(id,alias,country,seen,created) VALUES(?,?,?,?,?)
+    ON CONFLICT(id) DO UPDATE SET alias=excluded.alias,country=excluded.country,seen=excluded.seen`,id,b.alias,b.country,now.getTime(),now.getTime());
    return reply({id})
   }
   if(!['Arcade','Sport','Pro'].includes(mode)||(!st&&!(op==='board'&&stage==='league'))||
@@ -127,12 +171,12 @@ export class RallyBoard extends DurableObject {
    (SELECT *,min(ms) OVER(PARTITION BY stage) leader FROM best WHERE n=1) GROUP BY id`:
    'SELECT id,alias,country,car,ms FROM best WHERE n=1';
   const order=league?'points DESC':'ms';
-  const rows=this.sql.exec(`WITH best AS (
-   SELECT id,alias,country,stage,car,ms,row_number() OVER(PARTITION BY id,stage ORDER BY ms,car) n
+  const rows=this.q(`WITH best AS (
+   SELECT id,CASE WHEN hidden=1 OR banned=1 THEN '${HIDDEN_ALIAS}' ELSE alias END alias,country,stage,car,ms,row_number() OVER(PARTITION BY id,stage ORDER BY ms,car) n
    FROM scores JOIN pilots USING(id) WHERE mode=? AND ${where}
   ), results AS (${data}), ranked AS (
    SELECT *,rank() OVER(ORDER BY ${order}) pos,count(*) OVER() total,lag(${league?'points':'ms'}) OVER(ORDER BY ${order},id) prev FROM results)
-   SELECT * FROM ranked WHERE id=? OR id IN (SELECT id FROM ranked ORDER BY pos,id LIMIT 50) ORDER BY pos,id`,...args,id).toArray();
+   SELECT * FROM ranked WHERE id=? OR id IN (SELECT id FROM ranked ORDER BY pos,id LIMIT 50) ORDER BY pos,id`,...args,id);
   return {rows,mine:rows.find(r=>r.id===id)||null,month}
  }
 }

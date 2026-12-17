@@ -6,3 +6,5 @@ node_modules/
 packaging/www/
 packaging/out/
 packaging/www-demo/
+server/.admin-key
+server/.old-worker.mjs
