@@ -55,7 +55,122 @@ export class RallyBoard extends DurableObject {
    CREATE INDEX IF NOT EXISTS expiry ON starts(ts);
    CREATE INDEX IF NOT EXISTS times ON scores(mode,stage,ms);`);
   this.stats={rowsRead:0};
-  this.migrate(Date.now())
+  this.migrate(Date.now());
+  this.reset()
+ }
+ // ---------- memoria ----------
+ // Clasificaciones servidas desde memoria: la base solo se lee al cargar una lista.
+ reset(){this.pilots=null;this.lists=new Map();this.league=new Map();this.leagueCache=new Map()}
+ pilotMap(){
+  if(!this.pilots){
+   this.pilots=new Map();
+   for(const p of this.q('SELECT id,alias,country,hidden,banned FROM pilots'))this.pilots.set(p.id,{alias:p.alias,country:p.country,hidden:p.hidden,banned:p.banned})
+  }
+  return this.pilots
+ }
+ // Mejor tiempo de cada piloto con cada coche, en cualquier mes: Map id → Map coche → ms
+ stageList(mode,stage){
+  const k=mode+'|'+stage;let l=this.lists.get(k);
+  if(l){this.lists.delete(k);this.lists.set(k,l);return l}
+  l=new Map();
+  for(const r of this.q('SELECT id,car,min(ms) ms FROM scores WHERE mode=? AND stage=? GROUP BY id,car',mode,stage)){
+   if(!l.has(r.id))l.set(r.id,new Map());l.get(r.id).set(r.car,r.ms)
+  }
+  this.lists.set(k,l);
+  if(this.lists.size>200)this.lists.delete(this.lists.keys().next().value);
+  return l
+ }
+ // Liga del mes: Map id → Map tramo → Map coche → ms, solo tramos de 3 letras
+ leagueList(mode,month){
+  let l=this.league.get(mode);
+  if(l&&l.month===month)return l;
+  l={month,data:new Map()};
+  for(const r of this.q('SELECT id,stage,car,min(ms) ms FROM scores WHERE mode=? AND month=? AND length(stage)=3 GROUP BY id,stage,car',mode,month)){
+   if(!l.data.has(r.id))l.data.set(r.id,new Map());const st=l.data.get(r.id);
+   if(!st.has(r.stage))st.set(r.stage,new Map());st.get(r.stage).set(r.car,r.ms)
+  }
+  this.league.set(mode,l);this.leagueCache.clear();
+  return l
+ }
+ // Una carrera validada entra en las listas que ya estén cargadas
+ noteRun(id,stage,car,mode,month,ms){
+  const better=(m,c)=>{const o=m.get(c);if(o==null||ms<o)m.set(c,ms)};
+  const l=this.lists.get(mode+'|'+stage);
+  if(l){if(!l.has(id))l.set(id,new Map());better(l.get(id),car)}
+  const g=this.league.get(mode);
+  if(g&&g.month===month&&stage.length===3){
+   if(!g.data.has(id))g.data.set(id,new Map());const st=g.data.get(id);
+   if(!st.has(stage))st.set(stage,new Map());better(st.get(stage),car)
+  }
+  this.leagueCache.clear()
+ }
+ notePilot(id,p){
+  if(this.pilots){if(p)this.pilots.set(id,p);else this.pilots.delete(id)}
+  if(!p){for(const l of this.lists.values())l.delete(id);for(const g of this.league.values())g.data.delete(id)}
+  this.leagueCache.clear()
+ }
+ // Mejor tiempo de una entrada de coches (con filtro de coche o el mejor, desempate por nombre del coche)
+ static pick(cars,car){
+  if(car){const ms=cars.get(car);return ms==null?null:{car,ms}}
+  let best=null;for(const [c,ms] of cars)if(!best||ms<best.ms||(ms===best.ms&&c<best.car))best={car:c,ms};
+  return best
+ }
+ // Mismo orden que rank(), count() y lag() de SQL: por la clave y luego por id
+ static rank(entries,key,desc){
+  const byId=(a,b)=>a.id<b.id?-1:a.id>b.id?1:0;
+  entries.sort((a,b)=>(desc?b[key]-a[key]:a[key]-b[key])||byId(a,b));
+  let pos=0;
+  entries.forEach((e,i)=>{if(!i||e[key]!==entries[i-1][key])pos=i+1;e.pos=pos;e.total=entries.length;e.prev=i?entries[i-1][key]:null});
+  return entries
+ }
+ boardMem({id,stage,mode,car,country,month,friends}){
+  const pilots=this.pilotMap(),fr=friends?new Set([id,...friends]):null,keep=(pid,p)=>p&&(!country||p.country===country)&&(!fr||fr.has(pid));
+  let ranked;
+  if(stage==='league'){
+   const ck=mode+'|'+(car||'')+'|'+(country||''),cached=!fr&&this.leagueCache.get(ck),g=this.leagueList(mode,month);
+   if(cached&&cached.month===month)ranked=cached.ranked;
+   else{
+    const per=new Map(),leader=new Map();
+    for(const [pid,sts] of g.data){
+     const p=pilots.get(pid);if(!keep(pid,p))continue;
+     for(const [st,cars] of sts){
+      const b=RallyBoard.pick(cars,car);if(!b)continue;
+      if(!per.has(pid))per.set(pid,[]);per.get(pid).push([st,b.ms]);
+      if(!leader.has(st)||b.ms<leader.get(st))leader.set(st,b.ms)
+     }
+    }
+    const entries=[];
+    for(const [pid,list] of per){
+     const p=pilots.get(pid);
+     entries.push({id:pid,alias:this.alias(p),country:p.country,points:list.reduce((s,[st,ms])=>s+Math.round(1000*leader.get(st)/ms),0),stages:list.length})
+    }
+    ranked=RallyBoard.rank(entries,'points',true);
+    if(!fr)this.leagueCache.set(ck,{month,ranked})
+   }
+  }else{
+   const entries=[];
+   for(const [pid,cars] of this.stageList(mode,stage)){
+    const p=pilots.get(pid);if(!keep(pid,p))continue;
+    const b=RallyBoard.pick(cars,car);if(!b)continue;
+    entries.push({id:pid,alias:this.alias(p),country:p.country,car:b.car,ms:b.ms})
+   }
+   ranked=RallyBoard.rank(entries,'ms',false)
+  }
+  const rows=ranked.filter((r,i)=>i<50||r.id===id).map(r=>({...r}));
+  return {rows,mine:rows.find(r=>r.id===id)||null,month}
+ }
+ // Posiciones tras una carrera, desde la lista del tramo
+ placeMem(id,stage,car,mode,country){
+  const pilots=this.pilotMap(),l=this.stageList(mode,stage),me=l.get(id);
+  const t=RallyBoard.pick(me,'').ms,vehicle=me.get(car);
+  let world=1,national=1,carRank=1,prev=null;
+  for(const [pid,cars] of l){
+   const p=pilots.get(pid);if(!p||pid===id)continue;
+   const o=RallyBoard.pick(cars,'').ms,v=cars.get(car);
+   if(o<t){world++;if(p.country===country)national++;if(prev==null||o>prev)prev=o}
+   if(v!=null&&v<vehicle)carRank++
+  }
+  return {world:{pos:world,prev,ms:t},national:{pos:national},vehicle:{pos:carRank}}
  }
  // Las bases que ya existen y las nuevas pasan por los mismos pasos. Nunca se borran datos.
  migrate(now){
@@ -89,6 +204,7 @@ export class RallyBoard extends DurableObject {
      p.id,p.alias,p.country,p.seen??Date.now(),p.created??Date.now(),p.hidden?1:0,p.banned?1:0);
     for(const r of b.scores||[])this.q('INSERT OR REPLACE INTO scores VALUES(?,?,?,?,?,?,?)',r.id,r.stage,r.car,r.mode,r.month,r.ms,JSON.stringify(r.trace||[]))
    });
+   this.reset();
    return reply({ok:true})
   }
   if(dev&&b.action==='stats'){const s={...this.stats};this.stats.rowsRead=0;return reply(s)}
@@ -116,6 +232,7 @@ export class RallyBoard extends DurableObject {
   }
   if(op==='remove'&&id){
    this.ctx.storage.transactionSync(()=>{for(const t of ['pilots','starts','scores'])query('DELETE FROM '+t+' WHERE id=?',id)});
+   this.notePilot(id,null);
    return reply({ok:true})
   }
   if(op==='profile'&&id){
@@ -123,14 +240,25 @@ export class RallyBoard extends DurableObject {
    if(offensive(b.alias))return bad('Ese apodo no está permitido. Elige otro.');
    query(`INSERT INTO pilots(id,alias,country,seen,created) VALUES(?,?,?,?,?)
     ON CONFLICT(id) DO UPDATE SET alias=excluded.alias,country=excluded.country,seen=excluded.seen`,id,b.alias,b.country,now.getTime(),now.getTime());
+   const p=query('SELECT alias,country,hidden,banned FROM pilots WHERE id=?',id)[0];
+   this.notePilot(id,p);
    return reply({id})
+  }
+  if(op==='tops'){
+   const list=b.stages;
+   if(!['Arcade','Sport','Pro'].includes(mode)||!Array.isArray(list)||!list.length||list.length>60||
+      !list.every(s=>s===today.id||stages.some(x=>x.id===s)))return bad('Tramo o modo no válido. Si ha cambiado el día, reinicia el juego.');
+   const tops={};
+   for(const s of list){const r=this.boardMem({id,stage:s,mode,car:'',country:'',month,friends:null});tops[s]={rows:r.rows.slice(0,8),mine:r.mine}}
+   return reply({tops,month})
   }
   if(!['Arcade','Sport','Pro'].includes(mode)||(!st&&!(op==='board'&&stage==='league'))||
      !(typeof car==='string'&&(Object.hasOwn(cars,car)||(!car&&op==='board'))))return bad('Tramo o modo no válido. Si ha cambiado el día, reinicia el juego.');
   if(op==='board'){
    const friends=b.friends;
    if((b.country&&!country(b.country))||(friends&&(!Array.isArray(friends)||friends.length>30||!friends.every(code))))return bad();
-   return reply(this.board({...b,id,month}))
+   const args={...b,id,month};
+   return reply(b.legacy&&this.env?.DEV_TOOLS==='1'?this.boardSQL(args):this.boardMem(args))
   }
   if(op==='ghost'&&code(b.rival)){
    const row=query('SELECT trace,ms FROM scores WHERE id=? AND stage=? AND mode=? AND car=? ORDER BY ms LIMIT 1',b.rival,stage,mode,car)[0];
@@ -149,19 +277,11 @@ export class RallyBoard extends DurableObject {
   if(!start||!validRun(st,car,b,now-start.ts))return bad('No se pudo validar la carrera. El tiempo local se conserva.');
   query(`INSERT INTO scores VALUES(?,?,?,?,?,?,?) ON CONFLICT(id,stage,car,mode,month)
    DO UPDATE SET ms=excluded.ms,trace=excluded.trace WHERE excluded.ms<scores.ms`,id,stage,car,mode,month,b.ms,JSON.stringify(b.trace));
-  // Una sola clasificación por piloto para los tres puestos, sin leer fantasmas.
-  const r=query(`WITH best AS (
-   SELECT id,country,min(ms) t,min(CASE WHEN car=? THEN ms END) vehicle
-   FROM scores JOIN pilots USING(id) WHERE mode=? AND stage=? GROUP BY id
-  ), mine AS (SELECT t,vehicle FROM best WHERE id=?)
-  SELECT mine.t ms,max(best.t) FILTER(WHERE best.t<mine.t) prev,
-   1+count(*) FILTER(WHERE best.t<mine.t) world,
-   1+count(*) FILTER(WHERE best.t<mine.t AND country=?) national,
-   1+count(*) FILTER(WHERE best.vehicle<mine.vehicle) carRank
-  FROM best CROSS JOIN mine`,car,mode,stage,id,pilot.country)[0];
-  return reply({world:{pos:r.world,prev:r.prev,ms:r.ms},national:{pos:r.national},vehicle:{pos:r.carRank}})
+  this.noteRun(id,stage,car,mode,month,b.ms);
+  return reply(this.placeMem(id,stage,car,mode,pilot.country))
  }
- board({id,stage,mode,car,country,month,friends}){
+ // Consulta SQL de referencia: solo para comparar en las pruebas locales
+ boardSQL({id,stage,mode,car,country,month,friends}){
   const league=stage==='league',args=[mode,league?month:stage];
   let where=league?"month=? AND length(stage)=3":"stage=?";
   if(car){where+=' AND car=?';args.push(car)}
