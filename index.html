@@ -429,6 +429,8 @@ img.flag{width:26px;height:19px;border-radius:3px;box-shadow:0 0 0 1px #182f4826
 @media (pointer:coarse) and (orientation:portrait) and (max-width:900px){#rotate{display:grid}}
 @media (prefers-reduced-motion:reduce){#rotate svg{animation:none;transform:rotate(-90deg)}}
 .tile.lock{opacity:.55;filter:grayscale(.7)}#events button:disabled{opacity:.6}
+#stList .tile .buy,#carList .tile .buy{display:inline-block;margin-top:4px;padding:3px 10px;border-radius:8px;background:#ffd23f;color:#1d2a3a;font:700 12px Fredoka,sans-serif}
+#carList .tile.pack{grid-column:1/-1}
 #stList .tile.back{grid-column:1/-1;display:flex;gap:6px;align-items:center;justify-content:flex-start;min-height:40px}
 .demoRes{margin:8px 0;font-size:14px;color:var(--yel,#ffd21a)}
 #hiscore header{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
@@ -672,6 +674,10 @@ const applyTZ=()=>{document.documentElement.style.setProperty('--tz',{s:.85,m:1,
 const nativePlugins=window.Capacitor?.isNativePlatform()?window.Capacitor.Plugins:null;
 const NAT=window.ERNative||{};
 const PLAT={name:NAT.name||'web',
+ // compras (solo móvil, cuando exista el plugin de la tienda). sku: car.<id>, rally.<id>, pack.all
+ canBuy:!!NAT.buy,
+ buy:sku=>NAT.buy?Promise.resolve().then(()=>NAT.buy(sku)).then(ok=>ok===true,()=>false):Promise.resolve(false),
+ owned:()=>NAT.owned?Promise.resolve().then(()=>NAT.owned()).then(l=>Array.isArray(l)?l:[],()=>[]):Promise.resolve([]),
  achieve:id=>{try{NAT.achieve&&NAT.achieve(id)}catch(e){}},
  score:(stage,t,car)=>{try{NAT.score&&NAT.score(stage,t,car)}catch(e){}},
  haptic:(ms,str)=>{try{if(NAT.haptic)return NAT.haptic(ms,str);if(nativePlugins?.Haptics)return nativePlugins.Haptics.impact({style:str>.6?'HEAVY':'LIGHT'}).catch(()=>{});if(COARSE&&navigator.vibrate)navigator.vibrate(ms)}catch(e){}},
@@ -2424,13 +2430,21 @@ let pickRally=null;
 function drawStList(){
  const L=$('stList');
  if(!pickRally){L.innerHTML=RP.CALENDAR.map(r=>{const R=RALLIES.find(x=>x.id===r),i=stIdx(r),open=stOK(i),st=R.stages.reduce((a,id)=>a+Math.max(0,(PROG.scores[id]||0)-1),0);
-   return `<button class="tile rly${open?'':' lock'}" data-r="${r}">${flag(STAGES[i])}<b>${R.name}</b><small>${open?st+'/9 ★':'🔒 '+lockText('rally',r)}</small></button>`}).join('');return}
+   return `<button class="tile rly${open?'':' lock'}" data-r="${r}">${flag(STAGES[i])}<b>${R.name}</b><small>${open?st+'/9 ★':'🔒 '+lockText('rally',r)}</small>${open?'':buyTag('rally.'+r)}</button>`}).join('');return}
  const R=RALLIES.find(x=>x.id===pickRally);
  L.innerHTML=`<button class="tile back" data-back="1">‹ Rallies · <b>${R.name}</b></button>`+R.stages.map(id=>{const i=stIdx(id),t=STAGES[i];
   return `<button class="tile" data-i="${i}">${flag(t)}<b>Tramo ${t.leg}</b><small>${SURF[t.surf].name} · ${km(t.len)}</small><span class="tm"></span></button>`}).join('')}
 drawStList();
-function drawCarList(){$('carList').innerHTML=CARS.map((c,i)=>`<button class="tile${carOK(i)?'':' lock'}" data-i="${i}"><b>${c.name}</b><small>${carOK(i)?c.cls:'🔒 '+lockText('car',c.id)}</small><em class="d${difficulty[c.id]}">${levels[difficulty[c.id]]}</em></button>`).join('');}
+function drawCarList(){$('carList').innerHTML=CARS.map((c,i)=>`<button class="tile${carOK(i)?'':' lock'}" data-i="${i}"><b>${c.name}</b><small>${carOK(i)?c.cls:'🔒 '+lockText('car',c.id)}</small><em class="d${difficulty[c.id]}">${levels[difficulty[c.id]]}</em>${carOK(i)?'':buyTag('car.'+c.id)}</button>`).join('')+(PLAT.canBuy&&!DEMO&&CARS.some((c,i)=>!carOK(i))?'<button class="tile pack"><b>Pack completo</b><small>Todos los coches y rallies</small><span class="buy" data-sku="pack.all">Desbloquear</span></button>':'');}
 drawCarList();
+// compras: vuelca los sku comprados en PROG.bought (pack.all abre todo)
+function applyOwned(skus){let ch=false;const put=(t,id)=>{if(!PROG.bought[t].includes(id)){PROG.bought[t].push(id);ch=true}};
+ for(const k of skus){if(k==='pack.all'){CARS.forEach(c=>put('cars',c.id));RALLIES.forEach(r=>put('rallies',r.id))}
+  else if(/^car\./.test(k)&&CARS.some(c=>'car.'+c.id===k))put('cars',k.slice(4));else if(/^rally\./.test(k)&&RALLIES.some(r=>'rally.'+r.id===k))put('rallies',k.slice(6))}
+ if(ch){saveProg();refreshMenu()}return ch}
+function buyTag(sku){return PLAT.canBuy&&!DEMO?`<span class="buy" data-sku="${sku}">Desbloquear</span>`:''}
+function tryBuy(sku){PLAT.buy(sku).then(ok=>{if(ok)applyOwned([sku]);else lockMsg('No se ha completado la compra','')})}
+if(PLAT.canBuy&&!DEMO)PLAT.owned().then(applyOwned);
 function refreshMenu(){markColor();drawStList();drawCarList();
  $('bGo').textContent=returnTo==='series'?'Confirmar coche':'Correr · '+stageLabel(stI);
  $('garageName').textContent=CAR.name+' · '+levels[difficulty[CAR.id]];dirtyView=true;$('bCfg').textContent='Ajustes · '+CFG.mode;document.querySelectorAll('#stList .tile').forEach(b=>b.classList.toggle('on',b.dataset.r?b.dataset.r===STAGES[stI]?.rally&&stI!==NB:+b.dataset.i===stI));
@@ -2449,14 +2463,14 @@ function refreshMenu(){markColor();drawStList();drawCarList();
  $('carStats').innerHTML=CAR.st.map((v,k)=>`<span>${STATL[k]}</span><div class="pips" aria-label="${v} de 5">${[0,1,2,3,4].map(j=>`<span class="${j<v?'f':''}"></span>`).join('')}</div>`).join('')}
 function lockMsg(t,how){const e=$('achT');e.innerHTML=`🔒 ${t}<small>${DEMO?'Demo · '+STEAM_TXT:how||''}</small>`;e.classList.add('on');clearTimeout(lockMsg.t);lockMsg.t=setTimeout(()=>e.classList.remove('on'),2600)}
 function pickStage(i){if(!stOK(i))return lockMsg(STAGES[i].name+(DEMO?' está en el juego completo':' · '+(STAGES[i].sub||'')),lockText('rally',STAGES[i].rally));if(i!==stI){stI=i;saveSel();buildStage(stI)}refreshMenu()}
-$('stList').onclick=e=>{const b=e.target.closest('.tile');if(!b)return;
+$('stList').onclick=e=>{const k=e.target.closest('.buy');if(k)return tryBuy(k.dataset.sku);const b=e.target.closest('.tile');if(!b)return;
  if(b.dataset.back){pickRally=null;drawStList();refreshMenu();return}
  if(b.dataset.r){const r=b.dataset.r;if(!stOK(stIdx(r)))return lockMsg('Rally de '+RNAME[r]+(DEMO?' · juego completo':' bloqueado'),lockText('rally',r));pickRally=r;drawStList();refreshMenu();return}
  pickStage(+b.dataset.i)};
 $('dTile').innerHTML=`<span class="dn">${TODAY.getUTCDate()}<small>${DLBL.replace(/^\d+\s*/,'')}</small></span><span><b>${flag(DAILY)} Tramo del día</b><small>Nuevo cada día · ${DAILY.base.name} · ${SURF[DAILY.surf].name} · ${km(DAILY.len)}</small></span><span class="tm"></span>`;
 $('dTile').onclick=()=>pickStage(NB);
 $('chal').onclick=()=>{if(CHAL&&!CHAL.old){if(CHAL.mode)selectMode(CHAL.mode);pickStage(STAGES.findIndex(s=>s.id===CHAL.id))}};
-$('carList').onclick=e=>{const b=e.target.closest('.tile');if(!b)return;const i=+b.dataset.i;if(!carOK(i))return lockMsg('El '+CARS[i].name+(DEMO?' está en el juego completo':' está bloqueado'),lockText('car',CARS[i].id));if(i!==carI){carI=i;livery=teamColors[CARS[i].id];saveSel();buildCar(carI)}refreshMenu()};
+$('carList').onclick=e=>{const k=e.target.closest('.buy');if(k)return tryBuy(k.dataset.sku);const b=e.target.closest('.tile[data-i]');if(!b)return;const i=+b.dataset.i;if(!carOK(i))return lockMsg('El '+CARS[i].name+(DEMO?' está en el juego completo':' está bloqueado'),lockText('car',CARS[i].id));if(i!==carI){carI=i;livery=teamColors[CARS[i].id];saveSel();buildCar(carI)}refreshMenu()};
 {const sw=$('sw');sw.innerHTML=LIV.map((l,i)=>`<button aria-label="Colores ${i+1}" data-i="${i}" style="background:linear-gradient(135deg,${hx(l.b)} 55%,${hx(l.s)} 55% 72%,${hx(l.a)} 72%)"></button>`).join('');
 
  sw.onclick=e=>{const b=e.target.closest('button');if(!b)return;setLivery(+b.dataset.i);markColor()}}
