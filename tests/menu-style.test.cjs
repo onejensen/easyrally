@@ -29,3 +29,6 @@ test('póster quieto con movimiento reducido',()=>assert.match(css,/@media\s*\(p
 test('tramos y garaje sin estilo afilado',()=>assert.deepEqual(dirty(['#pick','#stList','#carList','.showroom','.tile','.pips','.medal','#garage']),[]));
 test('estudio del garaje en crema y arena',()=>{assert.match(html,/studio\.background=new THREE\.Color\(0xf7eedc\)/);assert.doesNotMatch(html,/0x15283d/);
  const k=html.indexOf('const edge=new THREE.Mesh'),e=html.slice(k,html.indexOf('\n',k));assert.ok(k>0,'falta el aro del estudio');assert.match(e,/0xeaa93c/)});
+// resto de menús y diálogos
+test('resto de menús y diálogos sin estilo afilado',()=>assert.deepEqual(dirty(['#boards','#friendsPanel','#boardRows','.filters','.pilotRow','#pilotSummary','.liveTag','#series','#events','#cfg','#general','#controls','#guide','#keyList','#keyDef','.pilotGrid','#ach','.achs','#firstPilot','#rotate','#menu input','#menu select']),[]));
+test('boards.js sin colores del estilo viejo',()=>assert.doesNotMatch(fs.readFileSync(__dirname+'/../boards.js','utf8'),/#0c1d39|#14305a|#2a5290|#ffd21a|Racing|Chakra|skewX/));
