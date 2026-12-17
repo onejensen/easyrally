@@ -250,6 +250,14 @@ img.flag{width:26px;height:19px;border-radius:3px;box-shadow:0 0 0 1px #182f4826
 #boards .pilotLine{display:flex;align-items:center;gap:6px}
 #boards .pilotLine .pilotRow{flex:1;gap:6px;padding:10px}
 #boards .friendAction{flex:none;padding:0;width:42px;height:42px;font-size:23px;color:var(--acc);margin-top:7px;border-radius:50%}
+#boards .pilotMore{flex:none;padding:0;width:42px;height:42px;font-size:22px;line-height:1;color:var(--ink2);margin-top:7px;border-radius:50%}
+#boards .pilotMore[aria-expanded=true]{background:var(--pill);color:var(--ink)}
+#boards .pilotMenu{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;margin:6px 48px 2px 0;padding:8px;background:var(--pill);border-radius:14px}
+#boards .pilotMenu .mini{width:auto;height:42px;padding:0 14px;font-size:15px}
+#boards .pilotMenu p{flex:1 1 100%;margin:0;text-align:right;color:var(--ink)}#boards .pilotMenu p:empty{display:none}
+#cfg #blockedList{list-style:none;margin:6px 0;padding:0;display:grid;gap:6px}
+#cfg #blockedList li{display:flex;align-items:center;justify-content:space-between;gap:8px;overflow-wrap:anywhere;font-size:15px}
+#cfg #blockedList .mini{height:42px;flex:none}
 #friendsPanel{margin:10px 0;padding:12px;border-radius:14px;background:var(--tile);border:2px solid var(--edge)}
 #friendsPanel .bar{margin:6px 0}
 #boards #friendCode{flex:1.6;text-transform:uppercase}
@@ -594,7 +602,8 @@ img.flag{width:26px;height:19px;border-radius:3px;box-shadow:0 0 0 1px #182f4826
       <select id="pilotCountry" aria-label="País del piloto"></select></div>
       <p class="sub pilotLegal">Con tu apodo se publican tu país, tus tiempos y tu fantasma.</p>
       <div class="pilotBtns"><button class="mini" id="savePilot">Guardar</button><button class="mini" id="pauseOnline">Solo local</button><button class="mini" id="erasePilot">Eliminar perfil</button></div>
-      <p id="pilotError" role="status"></p></div></div>
+      <p id="pilotError" role="status"></p></div>
+      <div id="blockedBox" hidden><div class="sec">Bloqueados</div><p class="sub">No ves sus apodos ni sus tiempos en este dispositivo.</p><ul id="blockedList"></ul></div></div>
     <div class="sec">Volumen</div>
     <label class="rng"><span>General</span><input type="range" min="0" max="100" step="5" id="vM"></label>
     <label class="rng"><span>Motor</span><input type="range" min="0" max="100" step="5" id="vE"></label>
@@ -3120,7 +3129,8 @@ function hsLocal(id){
 }
 function hsDraw(list,note){
  const ol=$('hsRows');ol.replaceChildren();
- list=list.slice();for(let n=list.length;n<5;n++)list.push({pos:n+1,alias:'· · ·',sub:'Libre',empty:true});
+ // los huecos siguen al último puesto real (con pilotos bloqueados o empates no se repiten)
+ list=list.slice();let free=Math.max(list.length,...list.map(r=>r.pos));while(list.length<5)list.push({pos:++free,alias:'· · ·',sub:'Libre',empty:true});
  list.forEach((r,k)=>{
   const li=document.createElement('li'),pos=document.createElement('b'),who=document.createElement('span'),sub=document.createElement('small'),tm=document.createElement('em');
   li.style.setProperty('--k',k);li.className='p'+Math.min(r.pos,4)+(r.me?' me':'')+(r.empty?' void':'');
@@ -3137,7 +3147,7 @@ async function hsShow(id){
  const bar=$('hsBar');bar.style.animation='none';void bar.offsetWidth;bar.style.animation='';
  bar.parentElement.hidden=HS.card!=='home';
  try{
-  const {rows,mine}=await boards.top(id,CFG.mode);
+  const all=await boards.tops(hsIds(),CFG.mode),{mine}=all[id]||{},rows=boards.visible(all[id]?.rows||[]);
   if(seq!==HS.seq)return;
   if(!rows.length)return hsDraw(hsLocal(id),'Nadie ha marcado tiempo aún. ¡Sé el primero!');
   const me=boards.me(),list=rows.slice(0,8);

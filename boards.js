@@ -7,6 +7,7 @@ function createBoards({site,base,stages,cars,current,open,back,race,settings}){
  let profile=null,currentRun=null,pending=0,from='home';
  try{profile=JSON.parse(localStorage.getItem(storage))}catch{}
  const time=ms=>Math.floor(ms/60000)+':'+((ms%60000)/1000).toFixed(3).padStart(6,'0');
+ const OFFLINE='Clasificaciones sin conexión. Puedes seguir jugando en local.';
  const api=async(op,data)=>{
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),9000);
   try{
@@ -16,7 +17,7 @@ function createBoards({site,base,stages,cars,current,open,back,race,settings}){
    const value=await response.json();
    if(!response.ok)throw Error(value.error||'');
    return value
-  }catch(e){throw Error(e.message&&e.name==='Error'?e.message:'Clasificaciones sin conexión. Puedes seguir jugando en local.')}
+  }catch(e){throw Error(e.message&&e.name==='Error'?e.message:OFFLINE)}
   finally{clearTimeout(timer)}
  };
  const option=(select,text,value)=>$(select).add(new Option(text,value));
@@ -106,19 +107,24 @@ function createBoards({site,base,stages,cars,current,open,back,race,settings}){
   if(fromDialog)continueRace();
   const ok=await sync();
   $('savePilot').disabled=false;
-  if(!fromDialog){warning(ok?'Guardado.':'Guardado en este dispositivo. Se publicará en las clasificaciones cuando haya conexión.');refresh()}
+  if(!fromDialog){warning(ok?'Guardado.':syncError||'Guardado en este dispositivo. Se publicará en las clasificaciones cuando haya conexión.');refresh()}
  };
  // registra (o actualiza) el piloto en el servidor; se reintenta al arrancar, al correr y al volver la conexión
- let syncing=null;
+ let syncing=null,syncError='';
  function sync(){
   if(!profile?.active||profile.synced!==false)return Promise.resolve(!!profile?.active);
   return syncing??=(async()=>{
    const p=profile;
    try{
     const {id}=await api('profile',{key:p.key,alias:p.alias,country:p.country});
+    syncError='';
     if(profile&&profile.key===p.key)persist({...profile,id,synced:profile.alias===p.alias&&profile.country===p.country?true:false});
     return true
-   }catch{return false}
+   }catch(e){
+    // el servidor rechaza el apodo (filtro o veto): se dice, en vez de prometer que se publicará
+    syncError=e.message!==OFFLINE&&!e.message.startsWith('Demasiadas')?e.message:'';
+    return false
+   }
    finally{syncing=null}
   })()
  }
@@ -182,6 +188,52 @@ function createBoards({site,base,stages,cars,current,open,back,race,settings}){
   }catch(e){friendStatus(e.message)}finally{$('addFriend').disabled=false}
  };
  $('friendCode').onkeydown=e=>{if(e.key==='Enter')$('addFriend').click()};
+ // Bloqueo en este dispositivo: hasta 100 códigos que no se muestran en ninguna clasificación.
+ // Va aparte del perfil para que también pueda bloquear quien juega sin publicar.
+ const blockKey='easyrally.blocked.v1';
+ let blocked=[];
+ try{const b=JSON.parse(localStorage.getItem(blockKey));if(Array.isArray(b))blocked=b.filter(x=>/^[A-F0-9]{12}$/.test(x?.id)).slice(0,100)}catch{}
+ const visible=rows=>createBoards.hide(rows,blocked.map(b=>b.id));
+ function saveBlocked(next){
+  try{localStorage.setItem(blockKey,JSON.stringify(next))}catch{return false}
+  blocked=next;drawBlocked();return true
+ }
+ function drawBlocked(){
+  const list=$('blockedList');list.replaceChildren();$('blockedBox').hidden=!blocked.length;
+  for(const b of blocked){
+   const item=document.createElement('li'),name=document.createElement('span'),undo=document.createElement('button');
+   name.textContent=b.alias+' · '+b.id;undo.className='mini';undo.textContent='Desbloquear';
+   undo.setAttribute('aria-label','Desbloquear a '+b.alias+' · '+b.id);
+   undo.onclick=()=>{saveBlocked(blocked.filter(x=>x.id!==b.id));$('blockedList').querySelector('button')?.focus()};
+   item.append(name,undo);list.append(item)
+  }
+ }
+ drawBlocked();
+ function closeMenus(){
+  for(const m of document.querySelectorAll('#boardRows .pilotMenu')){m.previousElementSibling?.querySelector('.pilotMore')?.setAttribute('aria-expanded','false');m.remove()}
+ }
+ function pilotMenu(line,more,r){
+  const wasOpen=line.nextElementSibling?.classList.contains('pilotMenu');
+  closeMenus();if(wasOpen)return more.focus();
+  const menu=document.createElement('div'),note=document.createElement('p'),report=document.createElement('button'),block=document.createElement('button');
+  menu.className='pilotMenu';menu.setAttribute('role','group');menu.setAttribute('aria-label','Opciones de '+r.alias);
+  note.setAttribute('role','status');report.className=block.className='mini';
+  report.textContent='Denunciar apodo';block.textContent='Bloquear';
+  report.onclick=async()=>{
+   if(!profile?.active||!profile.id)return note.textContent='Activa tu perfil online para denunciar.';
+   if(!confirm('¿Denunciar el apodo «'+r.alias+'»? Si varios pilotos lo denuncian, dejará de mostrarse.'))return;
+   report.disabled=true;
+   try{await api('report',{key:profile.key,target:r.id});note.textContent='Gracias. Lo revisaremos.'}
+   catch(e){note.textContent=e.message;report.disabled=false}
+  };
+  block.onclick=()=>{
+   if(blocked.length>=100)return note.textContent='Ya tienes 100 pilotos bloqueados. Desbloquea alguno en Ajustes › Piloto.';
+   if(!confirm('¿Bloquear a '+r.alias+'? Dejarás de ver su apodo y sus tiempos en este dispositivo. Puedes desbloquearlo en Ajustes › Piloto.'))return;
+   if(!saveBlocked([...blocked.filter(b=>b.id!==r.id),{id:r.id,alias:r.alias}]))return note.textContent='No se pudo guardar en este dispositivo.';
+   menu.remove();line.remove();message(r.alias+' bloqueado. Puedes desbloquearlo en Ajustes › Piloto.')
+  };
+  menu.append(report,block,note);line.after(menu);more.setAttribute('aria-expanded','true');report.focus()
+ }
  function appendPilot(list,row,r){
   const line=document.createElement('div');line.className='pilotLine';line.append(row);
   if(r.id!==profile?.id){
@@ -192,7 +244,10 @@ function createBoards({site,base,stages,cars,current,open,back,race,settings}){
    action.title=(remove?'Quitar de amigos a ':saved?'Ya es tu amigo · ':'Añadir a amigos a ')+r.alias;
    action.setAttribute('aria-label',action.title);
    action.onclick=()=>{changeFriend(r.id,r.alias,remove);if(!friendView()&&profile?.friends.includes(r.id)){action.disabled=true;action.textContent='✓';action.title='Ya es tu amigo · '+r.alias;action.setAttribute('aria-label',action.title)}};
-   line.append(action)
+   const more=document.createElement('button');more.className='pilotMore';more.textContent='⋯';
+   more.title='Más opciones · '+r.alias;more.setAttribute('aria-label',more.title);more.setAttribute('aria-expanded','false');
+   more.onclick=()=>pilotMenu(line,more,r);
+   line.append(action,more)
   }
   list.append(line)
  }
@@ -226,7 +281,7 @@ function createBoards({site,base,stages,cars,current,open,back,race,settings}){
     const gap=league?mine.prev-mine.points:mine.ms-mine.prev;
     $('myPosition').textContent='Tu puesto · '+mine.pos+' de '+mine.total+(mine.prev&&gap>0?' · A '+(league?gap+' puntos':(gap/1000).toFixed(3)+' s')+' del anterior':'')
    }
-   for(const r of rows){
+   for(const r of visible(rows)){
     const row=document.createElement(league?'div':'button');row.className='pilotRow'+(r.id===profile?.id?' mine':'');
     const driver=document.createElement('span'),sub=document.createElement('small'),score=document.createElement('b');
     driver.textContent=r.alias+' · '+r.country;sub.textContent=league?r.stages+'/'+LEAGUE_N+' tramos':cars.find(c=>c.id===r.car).name+' · '+r.id;
@@ -243,8 +298,8 @@ function createBoards({site,base,stages,cars,current,open,back,race,settings}){
      }catch(e){if(ticket===pending)message(e.message)}
     }
    }
-   const missing=opts.friends?.filter(id=>!rows.some(r=>r.id===id));
-   if(missing?.length){
+   const missing=visible((opts.friends||[]).map(id=>({id}))).map(r=>r.id).filter(id=>!rows.some(r=>r.id===id));
+   if(missing.length){
     const {pilots}=await api('friends',{ids:missing});
     if(seq!==pending)return;
     for(const id of missing){
@@ -261,17 +316,18 @@ function createBoards({site,base,stages,cars,current,open,back,race,settings}){
  $('myCountry').onclick=()=>{$('countryFilter').value=profile.country;refresh()};
  // las clasificaciones se refrescan solas mientras la pantalla está abierta
  const live=()=>!$('boards').classList.contains('hide')&&!$('menu').classList.contains('hide')&&!document.hidden;
- setInterval(()=>{if(live()&&!$('boardInfo').textContent.startsWith('Cargando fantasma'))refresh()},30000);
+ setInterval(()=>{if(live()&&!$('boardInfo').textContent.startsWith('Cargando fantasma'))refresh()},60000);
  addEventListener('online',()=>{if(live())refresh()});
  document.addEventListener('visibilitychange',()=>{if(live())refresh()});
- // tabla corta para el panel lateral del menú: misma consulta, cacheada 45 s
- const cache=new Map();
- async function top(stage,mode){
-  const k=stage+'|'+mode,hit=cache.get(k);
-  if(hit&&Date.now()-hit.at<45000)return hit.value;
-  const value=api('board',{stage,mode,car:'',country:'',friends:null,key:profile?.key}).then(r=>({rows:r.rows,mine:r.mine}));
-  cache.set(k,{at:Date.now(),value});
-  value.catch(()=>cache.delete(k));
+ // panel del inicio: los 8 primeros de todos sus tramos en una sola petición, guardada 5 minutos
+ const topsCache=new Map();
+ function tops(stageIds,mode){
+  const k=mode+'|'+stageIds.join(','),hit=topsCache.get(k);
+  if(hit&&Date.now()-hit.at<300000)return hit.value;
+  if(topsCache.size>5)topsCache.clear();
+  const value=api('tops',{stages:stageIds,mode,key:profile?.key}).then(r=>r.tops);
+  topsCache.set(k,{at:Date.now(),value});
+  value.catch(()=>topsCache.delete(k));
   return value
  }
  function show(origin,friends=false,stage){
@@ -297,11 +353,14 @@ function createBoards({site,base,stages,cars,current,open,back,race,settings}){
   if(!run){note.textContent='Tiempo local · Puedes competir en próximas carreras desde Clasificaciones.';return}
   note.textContent='Validando tiempo…';
   try{
-   const ready=await run.ready;if(!ready)throw Error('Sin conexión en la salida. Tiempo solo local.');
+   const ready=await run.ready;if(!ready)throw Error(syncError?syncError+' Cámbialo en Ajustes › Piloto.':'Sin conexión en la salida. Tiempo solo local.');
    const {world,national,vehicle}=await api('finish',{...run.opts,ticket:ready.ticket,ms,sp,trace});
+   topsCache.clear();
    note.textContent=run.opts.mode+' · '+(world.ms<ms?'Tu récord · ':'')+'Mundial #'+world.pos+' · '+profile.country+' #'+national.pos+' · Coche #'+vehicle.pos+
     (world.prev&&world.ms>world.prev?' · A '+((world.ms-world.prev)/1000).toFixed(3)+' s del anterior':'')
   }catch(e){note.textContent=e.message}
  }
- return {askPilot,start,finish,invitation,top,show,me:()=>profile?.id}
+ return {askPilot,start,finish,invitation,tops,visible,show,me:()=>profile?.id}
 }
+// Quita las filas de pilotos bloqueados; las posiciones siguen siendo las reales
+createBoards.hide=(rows,blocked)=>rows.filter(r=>!blocked.includes(r.id));
