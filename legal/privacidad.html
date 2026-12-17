@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Privacidad · EasyRally</title>
+<link rel="icon" href="icon-192.png">
+<style>
+@font-face{font-family:Fredoka;font-style:normal;font-weight:300 700;font-display:swap;src:url(vendor/fredoka-latin.woff2) format('woff2')}
+:root{color-scheme:light;--paper:#f7eedc;--tile:#fffaf0;--edge:#ead9b8;--pill:#f0dfbd;--ink:#4a3426;--ink2:#6b4a30;--acc:#c9541f;--accD:#8f3a14}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 17px/1.55 Fredoka,system-ui,sans-serif}
+main{max-width:680px;margin:0 auto;padding:28px 20px 48px}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:3px solid var(--acc);padding-bottom:10px;margin-bottom:8px}
+.brand{font-weight:700;font-size:20px;color:var(--acc);letter-spacing:.02em}
+h1{font-size:34px;line-height:1.1;margin:18px 0 6px;font-weight:700}
+h2{font-size:21px;margin:28px 0 6px;font-weight:600;color:var(--accD)}
+p,li{color:var(--ink2)}ul{padding-left:22px}li{margin:4px 0}
+.note{background:var(--tile);border:2px solid var(--edge);border-radius:16px;padding:14px 16px;margin:16px 0}
+a{color:var(--accD);font-weight:600;text-underline-offset:3px}a:focus-visible{outline:3px solid var(--acc);outline-offset:3px;border-radius:4px}
+small{color:var(--ink2)}
+</style>
+</head>
+<body>
+<main>
+<header><span class="brand">EasyRally</span><a href="privacy" hreflang="en" lang="en">English</a></header>
+<h1>Privacidad</h1>
+<p><small>Última actualización: 17 de diciembre de 2026</small></p>
+
+<div class="note">EasyRally no tiene anuncios, analítica ni rastreo, y no te pide correo ni nombre real. Solo guarda algo en el servidor si activas el perfil online para salir en las clasificaciones.</div>
+
+<h2>Quién es responsable</h2>
+<p>{{NOMBRE}}. Contacto: <a href="mailto:{{CORREO}}">{{CORREO}}</a>.</p>
+
+<h2>Qué se guarda si activas el perfil online</h2>
+<ul>
+<li>Un código de piloto de 12 caracteres. Se calcula a partir de una clave aleatoria que crea el juego en tu dispositivo; el juego la envía con tus peticiones para demostrar que eres tú, pero el servidor no la guarda y no se puede obtener a partir del código.</li>
+<li>El apodo que eliges y el país que indicas.</li>
+<li>Tus tiempos: tramo, coche, modo y mes.</li>
+<li>Tus fantasmas: las posiciones del coche durante la carrera, para que otros pilotos puedan correr contra ellos.</li>
+<li>La última fecha en que usaste las clasificaciones y las denuncias de apodos que hagas o recibas.</li>
+</ul>
+<p>Tus récords locales, tus ajustes, tu lista de amigos y los pilotos que bloquees se quedan en tu dispositivo.</p>
+
+<h2>Para qué y con qué base</h2>
+<p>Para mostrar las clasificaciones, la liga mensual, los retos diarios y los fantasmas. Tú decides activar el perfil online; puedes jugar sin publicar nada. Puedes pausarlo o eliminarlo cuando quieras.</p>
+
+<h2>Lo que ve el resto de pilotos</h2>
+<p>Tu apodo, tu país, tu código de piloto, tus tiempos y tus fantasmas.</p>
+
+<h2>Dónde y cuánto tiempo</h2>
+<p>Los datos se guardan en Cloudflare, el proveedor que aloja el juego y su servidor. Si pasas 12 meses sin usar las clasificaciones, tu perfil se borra solo, con sus tiempos, fantasmas y denuncias. De los meses pasados solo se conserva tu mejor tiempo por tramo, coche y modo.</p>
+
+<h2>Tu dirección IP</h2>
+<p>La IP de tu conexión solo se usa en el momento para limitar el número de peticiones y sugerirte un país. No se guarda.</p>
+
+<h2>Si no activas el perfil</h2>
+<p>El juego consulta igualmente las clasificaciones públicas para enseñarlas en pantalla. Esas consultas no guardan nada sobre ti.</p>
+
+<h2>Menores</h2>
+<p>Si tienes menos de 14 años, pide permiso a tu madre, padre o tutor antes de activar el perfil online.</p>
+
+<h2>Apodos y denuncias</h2>
+<p>Los apodos ofensivos no se aceptan. Puedes denunciar un apodo o bloquear a un piloto desde Clasificaciones. Un apodo con varias denuncias se muestra como «Piloto» hasta que su dueño lo cambie.</p>
+
+<h2>Cómo borrar tus datos</h2>
+<p>En el juego: Ajustes › Piloto › Eliminar perfil. Se borran al momento tu perfil, tus tiempos y tus fantasmas. Si ya no tienes el juego, consulta <a href="borrar-datos">cómo borrar tus datos</a>.</p>
+
+<h2>Tus derechos</h2>
+<p>Puedes pedir acceso, corrección o borrado de tus datos escribiendo a <a href="mailto:{{CORREO}}">{{CORREO}}</a> con tu código de piloto. También puedes reclamar ante la Agencia Española de Protección de Datos (aepd.es).</p>
+</main>
+</body>
+</html>

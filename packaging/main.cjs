@@ -1,5 +1,5 @@
-const {app,BrowserWindow,Menu,ipcMain}=require('electron');
-const fs=require('node:fs'),path=require('node:path');
+const {app,BrowserWindow,Menu,ipcMain,shell}=require('electron');
+const fs=require('node:fs'),path=require('node:path'),{isExternalAllowed}=require('./links.cjs');
 // preferencia de pantalla completa: por defecto sí, como en cualquier juego de escritorio
 const prefFile=()=>path.join(app.getPath('userData'),'window.json');
 const loadPref=()=>{try{return JSON.parse(fs.readFileSync(prefFile(),'utf8'))}catch(e){return {}}};
@@ -19,8 +19,10 @@ app.whenReady().then(()=>{
  ipcMain.on('full',(e,on)=>setFull(!!on));
  ipcMain.on('isFull',e=>{e.returnValue=win.isFullScreen()});
  ipcMain.on('quit',()=>app.quit());
- win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
- win.webContents.on('will-navigate',e=>e.preventDefault());
+ // el juego nunca sale de su ventana; privacidad, borrado y wa.me se abren en el navegador del sistema
+ const external=url=>{if(isExternalAllowed(url)){console.log('openExternal',url);shell.openExternal(url)}};
+ win.webContents.setWindowOpenHandler(({url})=>{external(url);return {action:'deny'}});
+ win.webContents.on('will-navigate',(e,url)=>{e.preventDefault();external(url)});
  win.loadFile('www/index.html');
 });
 app.on('window-all-closed',()=>app.quit());

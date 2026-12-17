@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Borrar tus datos · EasyRally</title>
+<link rel="icon" href="icon-192.png">
+<style>
+@font-face{font-family:Fredoka;font-style:normal;font-weight:300 700;font-display:swap;src:url(vendor/fredoka-latin.woff2) format('woff2')}
+:root{color-scheme:light;--paper:#f7eedc;--tile:#fffaf0;--edge:#ead9b8;--pill:#f0dfbd;--ink:#4a3426;--ink2:#6b4a30;--acc:#c9541f;--accD:#8f3a14}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 17px/1.55 Fredoka,system-ui,sans-serif}
+main{max-width:680px;margin:0 auto;padding:28px 20px 48px}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:3px solid var(--acc);padding-bottom:10px;margin-bottom:8px}
+.brand{font-weight:700;font-size:20px;color:var(--acc);letter-spacing:.02em}
+h1{font-size:34px;line-height:1.1;margin:18px 0 6px;font-weight:700}
+h2{font-size:21px;margin:28px 0 6px;font-weight:600;color:var(--accD)}
+p,li{color:var(--ink2)}ol{padding-left:22px}li{margin:4px 0}
+.note{background:var(--tile);border:2px solid var(--edge);border-radius:16px;padding:14px 16px;margin:16px 0}
+a{color:var(--accD);font-weight:600;text-underline-offset:3px}a:focus-visible{outline:3px solid var(--acc);outline-offset:3px;border-radius:4px}
+</style>
+</head>
+<body>
+<main>
+<header><span class="brand">EasyRally</span><a href="privacidad">Privacidad</a></header>
+<h1>Borrar tus datos</h1>
+<p>EasyRally solo guarda datos en el servidor si activaste el perfil online: tu código de piloto, apodo, país, tiempos y fantasmas. Así se borran.</p>
+
+<h2>Desde el juego</h2>
+<ol>
+<li>Abre Ajustes › Piloto. También llegas desde Clasificaciones pulsando tu nombre.</li>
+<li>Pulsa «Eliminar perfil» y confirma.</li>
+</ol>
+<p>Se borran al momento tu perfil, tus tiempos y tus fantasmas. Tus récords locales se quedan en el dispositivo.</p>
+
+<h2>Si ya no tienes el juego</h2>
+<p>Escribe a <a href="mailto:{{CORREO}}">{{CORREO}}</a> con tu código de piloto (12 caracteres, aparece en Clasificaciones junto a tu apodo). Lo borraremos y te lo confirmaremos.</p>
+
+<div class="note">En cualquier caso, todo se borra solo si pasas 12 meses sin usar las clasificaciones.</div>
+
+<section lang="en">
+<h2>Delete your data (English)</h2>
+<p>In the game, open Ajustes › Piloto (Settings › Driver), tap «Eliminar perfil» (Delete profile) and confirm: your profile, times and ghosts are deleted at once. If you no longer have the game, email <a href="mailto:{{CORREO}}">{{CORREO}}</a> with your 12-character driver code. Everything is deleted automatically after 12 months without using the leaderboards. <a href="privacy" hreflang="en">Privacy policy</a>.</p>
+</section>
+</main>
+</body>
+</html>

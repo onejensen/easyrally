@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Privacy · EasyRally</title>
+<link rel="icon" href="icon-192.png">
+<style>
+@font-face{font-family:Fredoka;font-style:normal;font-weight:300 700;font-display:swap;src:url(vendor/fredoka-latin.woff2) format('woff2')}
+:root{color-scheme:light;--paper:#f7eedc;--tile:#fffaf0;--edge:#ead9b8;--pill:#f0dfbd;--ink:#4a3426;--ink2:#6b4a30;--acc:#c9541f;--accD:#8f3a14}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 17px/1.55 Fredoka,system-ui,sans-serif}
+main{max-width:680px;margin:0 auto;padding:28px 20px 48px}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:3px solid var(--acc);padding-bottom:10px;margin-bottom:8px}
+.brand{font-weight:700;font-size:20px;color:var(--acc);letter-spacing:.02em}
+h1{font-size:34px;line-height:1.1;margin:18px 0 6px;font-weight:700}
+h2{font-size:21px;margin:28px 0 6px;font-weight:600;color:var(--accD)}
+p,li{color:var(--ink2)}ul{padding-left:22px}li{margin:4px 0}
+.note{background:var(--tile);border:2px solid var(--edge);border-radius:16px;padding:14px 16px;margin:16px 0}
+a{color:var(--accD);font-weight:600;text-underline-offset:3px}a:focus-visible{outline:3px solid var(--acc);outline-offset:3px;border-radius:4px}
+small{color:var(--ink2)}
+</style>
+</head>
+<body>
+<main>
+<header><span class="brand">EasyRally</span><a href="privacidad" hreflang="es" lang="es">Español</a></header>
+<h1>Privacy</h1>
+<p><small>Last updated: 17 December 2026</small></p>
+
+<div class="note">EasyRally has no ads, analytics or tracking, and never asks for your email or real name. Nothing about you is stored on the server unless you turn on the online profile to appear on the leaderboards.</div>
+
+<h2>Who is responsible</h2>
+<p>{{NOMBRE}}. Contact: <a href="mailto:{{CORREO}}">{{CORREO}}</a>.</p>
+
+<h2>What is stored if you turn on the online profile</h2>
+<ul>
+<li>A 12-character driver code. It is derived from a random key that the game creates on your device; the game sends it with your requests to prove they are yours, but the server does not store it and it cannot be recovered from the code.</li>
+<li>The nickname you choose and the country you select.</li>
+<li>Your times: stage, car, mode and month.</li>
+<li>Your ghosts: the car's positions during the run, so other drivers can race against them.</li>
+<li>The last date you used the leaderboards, and nickname reports you make or receive.</li>
+</ul>
+<p>Your local records, settings, friends list and blocked drivers stay on your device.</p>
+
+<h2>Why, and on what basis</h2>
+<p>To show the leaderboards, the monthly league, the daily challenges and the ghosts. You choose to turn on the online profile; you can play without publishing anything, and pause or delete it at any time.</p>
+
+<h2>What other drivers see</h2>
+<p>Your nickname, country, driver code, times and ghosts.</p>
+
+<h2>Where, and for how long</h2>
+<p>The data is stored with Cloudflare, the provider that hosts the game and its server. If you do not use the leaderboards for 12 months, your profile is deleted automatically, with its times, ghosts and reports. For past months only your best time per stage, car and mode is kept.</p>
+
+<h2>Your IP address</h2>
+<p>Your connection's IP is only used at that moment to limit the number of requests and to suggest a country. It is not stored.</p>
+
+<h2>If you do not turn on the profile</h2>
+<p>The game still reads the public leaderboards to show them on screen. Those requests store nothing about you.</p>
+
+<h2>Children</h2>
+<p>If you are under 14, ask a parent or guardian for permission before turning on the online profile.</p>
+
+<h2>Nicknames and reports</h2>
+<p>Offensive nicknames are not accepted. You can report a nickname or block a driver from the leaderboards. A nickname with several reports is shown as «Piloto» until its owner changes it.</p>
+
+<h2>How to delete your data</h2>
+<p>In the game: Ajustes › Piloto › Eliminar perfil (Settings › Driver › Delete profile). Your profile, times and ghosts are deleted at once. If you no longer have the game, see <a href="borrar-datos">how to delete your data</a>.</p>
+
+<h2>Your rights</h2>
+<p>You can ask for access, correction or deletion of your data by writing to <a href="mailto:{{CORREO}}">{{CORREO}}</a> with your driver code. You can also complain to the Spanish Data Protection Agency (aepd.es) or your local authority.</p>
+</main>
+</body>
+</html>

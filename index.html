@@ -286,6 +286,8 @@ img.flag{width:26px;height:19px;border-radius:3px;box-shadow:0 0 0 1px #182f4826
 #cfg #savePilot{background:var(--accD);color:var(--onAcc);border-color:var(--accD)}
 #cfg #pilotError{color:var(--exp);margin:6px 0 0;font-size:14px}#cfg #pilotError:empty{display:none}
 #cfg .pilotLegal{margin:6px 0 0;font-size:13px}
+a.legal{color:var(--accD);font-weight:600;text-underline-offset:3px;white-space:nowrap}a.legal:focus-visible{outline:3px solid var(--acc);outline-offset:2px;border-radius:4px}
+#cfg .legalRow{margin:4px 0 12px;font-size:15px}#cfg .legalRow a{display:inline-block;padding:10px 0}
 #boards #pilotSummary{width:100%;margin-bottom:10px;font:500 15px Fredoka,sans-serif;background:var(--pill);border-color:var(--pill);color:var(--ink2);box-shadow:none}
 #firstPilot input,#firstPilot select,#boards select,#boards input{border:2px solid var(--edge);background:var(--tile);color:var(--ink);font:500 16px Fredoka,sans-serif;padding:10px;border-radius:12px;width:100%}
 
@@ -600,7 +602,7 @@ img.flag{width:26px;height:19px;border-radius:3px;box-shadow:0 0 0 1px #182f4826
     <div id="pilotHome"><div id="pilotFields">
       <div class="pilotGrid"><input id="pilotAlias" autocomplete="nickname" maxlength="18" placeholder="Tu apodo" aria-label="Tu apodo">
       <select id="pilotCountry" aria-label="País del piloto"></select></div>
-      <p class="sub pilotLegal">Con tu apodo se publican tu país, tus tiempos y tu fantasma.</p>
+      <p class="sub pilotLegal">Con tu apodo se publican tu país, tus tiempos y tu fantasma. <a class="legal" data-legal="privacidad">Privacidad</a></p>
       <div class="pilotBtns"><button class="mini" id="savePilot">Guardar</button><button class="mini" id="pauseOnline">Solo local</button><button class="mini" id="erasePilot">Eliminar perfil</button></div>
       <p id="pilotError" role="status"></p></div>
       <div id="blockedBox" hidden><div class="sec">Bloqueados</div><p class="sub">No ves sus apodos ni sus tiempos en este dispositivo.</p><ul id="blockedList"></ul></div></div>
@@ -616,7 +618,7 @@ img.flag{width:26px;height:19px;border-radius:3px;box-shadow:0 0 0 1px #182f4826
     <div class="sec keys">Teclado</div><div class="keys" id="keyList"></div><button class="mini keys" id="keyDef">Restablecer teclas</button>
     <div class="sec">Mando</div><p class="sub">Stick izquierdo o cruceta: girar · RT/R2: gas · LT/L2: freno · A o X: freno de mano · Y: volver a la pista · Start: pausa · B: atrás</p>
     </section>
-    <section id="guide" hidden></section></div>
+    <section id="guide" hidden><p class="sub legalRow"><a class="legal" data-legal="privacidad">Privacidad</a> · <a class="legal" data-legal="borrar-datos">Borrar tus datos</a></p></section></div>
   <div class="card hide" id="ach"><h1>Logros</h1><p class="sub" id="achN"></p><div class="achs" id="achList"></div><button class="go" id="achBack">Volver</button></div>
 </div>
 <div id="achT" role="status"></div>
@@ -2475,6 +2477,8 @@ function finish(){const champLast=!!champ&&champ.times.length+1===champ.list.len
  setTimeout(()=>{if(state!=='done')return;$('menu').classList.remove('fin');void $('menu').offsetWidth;$('menu').classList.add('fin');showCard('res');$('menu').classList.add('fin')},2600)}
 // compartir: enlace de reto con tramo, tiempo y coche; en el móvil abre el menú de compartir del sistema
 const SITE='https://easyrally.juanjensenz750.workers.dev/';
+// privacidad y borrado en el navegador del sistema: Electron los abre fuera y Capacitor, al salir del juego
+for(const a of document.querySelectorAll('a[data-legal]')){a.href=SITE+a.dataset.legal;if(!nativePlugins){a.target='_blank';a.rel='noopener'}}
 function share(t){const m=medalOf(t),url=SITE+'?reto='+STG.id+'&t='+Math.round(t*100)+'&c='+carI+'&mode='+CFG.mode;
  const txt=`EasyRally · ${STG.daily?'Tramo del día ('+DLBL+')':stageLabel(stI)}\n${m?MED_E[m]+' ':''}${fmt(t)} con el ${CAR.name} en ${CFG.mode}. ¿Me ganas?`;
  const show=()=>{const e=$('shMsg');if(!e)return;e.innerHTML='Copia el enlace y mándalo:<input readonly>';const i=e.querySelector('input');i.value=txt.replace('\n',' · ')+' '+url;i.focus();i.select()};
