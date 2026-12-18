@@ -20,8 +20,8 @@ test('la página de borrado explica las dos vías y el plazo',()=>{
 });
 test('Electron solo abre fuera las direcciones del juego y wa.me',()=>{
  const {isExternalAllowed}=require('../packaging/links.cjs');
- for(const u of ['https://easyrally.sozolabs.es/privacidad','https://easyrally.juanjensenz750.workers.dev/borrar-datos','https://wa.me/?text=x'])assert.equal(isExternalAllowed(u),true,u);
- for(const u of ['http://easyrally.sozolabs.es/','https://evil.example/','javascript:alert(1)','https://easyrally.sozolabs.es.evil.example/','file:///etc/passwd','nada'])assert.equal(isExternalAllowed(u),false,u);
+ for(const u of ['https://easyrally.sozolabs.es/privacidad','https://easyrally.sozolabs.es/borrar-datos','https://wa.me/?text=x'])assert.equal(isExternalAllowed(u),true,u);
+ for(const u of ['http://easyrally.sozolabs.es/','https://easyrally.juanjensenz750.workers.dev/borrar-datos','https://evil.example/','javascript:alert(1)','https://easyrally.sozolabs.es.evil.example/','file:///etc/passwd','nada'])assert.equal(isExternalAllowed(u),false,u);
 });
 test('el juego enlaza a la privacidad en el perfil y en Ajustes',()=>{
  const html=read('index.html');
@@ -43,12 +43,12 @@ test('el contacto de la política de privacidad está rellenado',()=>{
  assert.ok(c.name&&c.name.trim().length>1,'falta el nombre');
  assert.match(c.email||'',/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i,'falta un correo válido');
 });
-test('el juego usa easyrally.sozolabs.es y el Worker mantiene también la dirección antigua',()=>{
+test('el juego y el Worker usan solo easyrally.sozolabs.es',()=>{
  const html=read('index.html'),own='https://easyrally.sozolabs.es/';
  assert.ok(html.includes(`const SITE='${own}';`),'SITE');
  assert.ok(html.includes(`<meta property="og:url" content="${own}">`),'og:url');
  assert.ok(html.includes(`<meta property="og:image" content="${own}og.jpg">`),'og:image');
  const w=JSON.parse(read('wrangler.jsonc'));
  assert.deepEqual(w.routes,[{pattern:'easyrally.sozolabs.es',custom_domain:true}]);
- assert.equal(w.workers_dev,true);
+ assert.equal(w.workers_dev,false);
 });

@@ -1,5 +1,5 @@
 // Direcciones que Electron abre en el navegador del sistema: las del juego y wa.me, solo por https
-const HOSTS=['easyrally.sozolabs.es','easyrally.juanjensenz750.workers.dev','wa.me'];
+const HOSTS=['easyrally.sozolabs.es','wa.me'];
 function isExternalAllowed(url){
  try{const u=new URL(url);return u.protocol==='https:'&&HOSTS.includes(u.hostname)}catch{return false}
 }
