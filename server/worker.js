@@ -75,9 +75,13 @@ export class RallyBoard extends DurableObject {
  }
  // ---------- mantenimiento ----------
  static next3(now){const d=new Date(now),t=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate(),3);return t>now?t:t+86400000}
+ // Limpieza diaria. Si falla, se registra y la siguiente queda programada igual: lo que no se borró hoy se borra mañana.
  async alarm(){
-  this.cleanup(Date.now());
-  await this.ctx.storage.setAlarm(RallyBoard.next3(Date.now()))
+  let ok=true;
+  try{this.cleanup(Date.now())}
+  catch(e){ok=false;console.error('Limpieza fallida, se repite mañana:',e?.message)}
+  finally{await this.ctx.storage.setAlarm(RallyBoard.next3(Date.now()))}
+  return ok
  }
  // Actividad: seen se escribe como mucho una vez por día UTC y piloto
  touch(id,now){
@@ -97,6 +101,7 @@ export class RallyBoard extends DurableObject {
   this.q('DELETE FROM reports WHERE target=? OR reporter=?',id,id)
  }
  cleanup(now){
+  if(this.failCleanup){this.failCleanup=false;throw Error('fallo de prueba')}
   const count=(s,...args)=>this.q(s+' RETURNING 1',...args).length;
   const out={};
   this.ctx.storage.transactionSync(()=>{
@@ -266,12 +271,16 @@ export class RallyBoard extends DurableObject {
      CREATE INDEX IF NOT EXISTS idle ON pilots(seen)`);
     run("INSERT OR REPLACE INTO meta VALUES('schema',3)")
    }
+   if(v<4){
+    this.sql.exec('CREATE INDEX IF NOT EXISTS by_reporter ON reports(reporter,ts)');
+    run("INSERT OR REPLACE INTO meta VALUES('schema',4)")
+   }
   })
  }
  // Todas las consultas pasan por aquí para contar las filas leídas.
  q(s,...args){const c=this.sql.exec(s,...args),rows=c.toArray();this.stats.rowsRead+=c.rowsRead;this.stats.rowsWritten+=c.rowsWritten;return rows}
  alias(p){return p.hidden||p.banned?HIDDEN_ALIAS:p.alias}
- admin(b){
+ async admin(b){
   const env=this.env||{};
   if(!env.ADMIN_KEY||b.admin!==env.ADMIN_KEY)return reply({error:'No autorizado'},403);
   const dev=env.DEV_TOOLS==='1';
@@ -304,6 +313,7 @@ export class RallyBoard extends DurableObject {
   if(dev&&b.action==='memcap'&&Number.isInteger(b.entries)&&b.entries>0){this.maxEntries=b.entries;return reply({ok:true})}
   if(dev&&b.action==='migrate'){this.migrate(Date.now());return reply({ok:true})}
   if(dev&&b.action==='cleanup'&&Number.isFinite(b.now))return reply(this.cleanup(b.now));
+  if(dev&&b.action==='alarm'){this.failCleanup=!!b.fail;const ok=await this.alarm();return reply({ok,next:await this.ctx.storage.getAlarm()})}
   return bad()
  }
  async fetch(req){
@@ -336,7 +346,7 @@ export class RallyBoard extends DurableObject {
    if(!country(b.country)||typeof b.alias!=='string'||!/^([\p{L}\p{N}_-]){3,18}$/u.test(b.alias))return bad('Usa de 3 a 18 letras, números, guiones o guiones bajos.');
    if(offensive(b.alias))return bad('Ese apodo no está permitido. Elige otro.');
    const cur=query('SELECT alias,banned FROM pilots WHERE id=?',id)[0];
-   if(cur?.banned)return bad('No puedes cambiar el apodo.');
+   if(cur?.banned)return bad('Tu perfil online está bloqueado. Tus tiempos se guardan solo en este dispositivo.');
    if(cur&&cur.alias!==b.alias){
     if(query('SELECT 1 FROM hidden_names WHERE id=? AND name=?',id,normalize(b.alias)).length)query('UPDATE pilots SET hidden=1 WHERE id=?',id);
     else{query('DELETE FROM reports WHERE target=?',id);query('UPDATE pilots SET hidden=0 WHERE id=?',id)}
@@ -362,8 +372,11 @@ export class RallyBoard extends DurableObject {
    const me=id&&query('SELECT created FROM pilots WHERE id=?',id)[0];
    if(!me)return bad('Activa tu perfil online para denunciar.');
    if(!code(b.target)||b.target===id||!query('SELECT 1 FROM pilots WHERE id=?',b.target).length)return bad();
-   // Solo cuentan perfiles con al menos un día y una carrera: frena las cuentas de usar y tirar
-   if(me.created<now.getTime()-86400000&&query('SELECT 1 FROM scores WHERE id=? LIMIT 1',id).length){
+   // Solo cuentan perfiles con al menos un día y una carrera, y como mucho 5 denuncias suyas al día:
+   // frena las cuentas de usar y tirar y que un veterano oculte a medio mundo. La respuesta es la misma.
+   const dayAgo=now.getTime()-86400000;
+   if(me.created<dayAgo&&query('SELECT 1 FROM scores WHERE id=? LIMIT 1',id).length&&
+      query('SELECT count(*) n FROM reports WHERE reporter=? AND ts>?',id,dayAgo)[0].n<5){
     query('INSERT OR IGNORE INTO reports VALUES(?,?,?)',b.target,id,now.getTime());
     if(query('SELECT count(*) n FROM reports WHERE target=?',b.target)[0].n>=3){
      query('UPDATE pilots SET hidden=1 WHERE id=?',b.target);this.hideName(b.target);this.refreshPilot(b.target)

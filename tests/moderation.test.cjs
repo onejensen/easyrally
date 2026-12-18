@@ -21,3 +21,13 @@ test('el apodo oculto es «Piloto»',async()=>{
  const {HIDDEN_ALIAS}=await load();
  assert.equal(HIDDEN_ALIAS,'Piloto');
 });
+
+test('acepta nombres propios y palabras normales que antes rechazaba',async()=>{
+ const {offensive}=await load();
+ for(const a of ['Concha','Wankel','Wankel_Rotor','Fukuoka','Javier','Gustavo','Vicente','Valencia','Eva_v8','Yvette'])assert.equal(offensive(a),false,a);
+});
+
+test('detecta variantes con v por u y letras repetidas',async()=>{
+ const {offensive}=await load();
+ for(const a of ['Fvck','FUUUCK','Shiiit','Pvta','Mieeerda','fck99'])assert.equal(offensive(a),true,a);
+});

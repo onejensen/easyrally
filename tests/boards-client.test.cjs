@@ -37,3 +37,10 @@ test('la clave de tops no depende del orden de los tramos',()=>{
  assert.equal(ctx.createBoards.topsKey(['fin','ken','d20261217'],'Sport'),ctx.createBoards.topsKey(['ken','d20261217','fin'],'Sport'));
  assert.notEqual(ctx.createBoards.topsKey(['fin'],'Sport'),ctx.createBoards.topsKey(['fin'],'Pro'));
 });
+test('al vetado no se le pide cambiar el apodo, a quien tiene un apodo rechazado sí',()=>{
+ const note=ctx.createBoards.raceNote;
+ const banned=note('Tu perfil online está bloqueado. Tus tiempos se guardan solo en este dispositivo.');
+ assert.ok(!banned.includes('Cámbialo'),banned);
+ assert.equal(note('Ese apodo no está permitido. Elige otro.'),'Ese apodo no está permitido. Elige otro. Cámbialo en Ajustes › Piloto.');
+ assert.equal(note(''),'Sin conexión en la salida. Tiempo solo local.');
+});

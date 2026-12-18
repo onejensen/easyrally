@@ -22,22 +22,7 @@ const thisMonth=()=>new Date().toISOString().slice(0,7);
 const monthsAgo=n=>{const d=new Date();d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()-n);return d.toISOString().slice(0,7)};
 const prevMonth=()=>monthsAgo(1);
 const DAY=86400000;
-function trace(st,ms){
- const p=genPath(st),xs=p.map(c=>c[0]),zs=p.map(c=>c[1]),cx=(Math.max(...xs)+Math.min(...xs))/2,cz=(Math.max(...zs)+Math.min(...zs))/2;
- const a=[];
- for(let t=0;t<=ms;t+=100){
-  const k=10+(p.length-26)*t/ms,i=Math.floor(k);
-  const pos=(n,c)=>Math.round((p[i][n]+(p[i+1][n]-p[i][n])*(k-i)-c)*10);
-  a.push(pos(0,cx),0,pos(1,cz),0)
- }
- return a
-}
-// Carrera válida lo más corta posible en un tramo: devuelve lo necesario para start y finish
-function quickRun(stageId,car){
- const st=stages.find(s=>s.id===stageId),max={trueno:52}[car]*1.5*1.25;
- const ms=Math.ceil(st.len*900/max/1000)*1000+3000;
- return {ms,sp:[Math.round(ms/3),Math.round(2*ms/3)],trace:trace(st,ms)}
-}
+const {trace,quickRun}=require('./race-helpers.cjs');
 // Datos con empates, dos meses, tres coches, tres países y un apodo oculto
 function dataset(){
  const keys=Array.from({length:12},key),ids=keys.map(idOf),countries=['ES','IT','FI'],cars=['trueno','furia','granizo'];
@@ -125,6 +110,20 @@ const blocks={
   const league=await call('board',{stage:'league',mode:'Sport',car:'',country:'',friends:null,key:kb});
   assert.equal(league.mine.stages,1,'la fila del mes actual sigue');
   assert.equal((await call('board',{stage:today,mode:'Sport',car:'',country:'',friends:null,key:kb})).mine.ms,91000,'el reto de hoy sigue');
+  // repetir la limpieza el mismo mes no compacta nada; al mes siguiente se compacta el mes que acaba de terminar, una sola vez
+  assert.deepEqual(await admin('cleanup',{now}),{starts:0,pilots:0,daily:0,collapsed:0});
+  const d=new Date(now),next=Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,4,3);
+  assert.deepEqual(await admin('cleanup',{now:next}),{starts:0,pilots:0,daily:1,collapsed:1},'mes siguiente');
+  assert.deepEqual(await admin('cleanup',{now:next}),{starts:0,pilots:0,daily:0,collapsed:0},'mes siguiente, otra vez');
+  assert.deepEqual((await call('board',{stage:'fin',mode:'Sport',car:'',country:'',friends:null,key:kb})).rows.map(x=>[x.id,x.ms]),[[B,78000]]);
+ },
+ async alarma(){
+  // si la limpieza falla, la alarma se programa igual para las 03:00 UTC siguientes
+  const r=await admin('alarm',{fail:true});
+  const d=new Date(),t=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate(),3);
+  assert.equal(r.ok,false,'la limpieza falló');
+  assert.ok(r.next===t||r.next===t+DAY,'siguiente alarma: '+r.next);
+  assert.ok(r.next>Date.now(),'en el futuro');
  },
  async limite(){
   for(let i=0;i<10;i++)await call('profile',{key:key(),alias:'Limite'+i,country:'ES'},true,'rl1');
@@ -173,7 +172,7 @@ const blocks={
   // veto
   await admin('ban',{id:T});
   assert.equal(await aliasOf(),'Piloto','vetado');
-  assert.equal((await call('profile',{key:kt,alias:'Otro1',country:'IT'},false,'den-t')).error,'No puedes cambiar el apodo.');
+  assert.equal((await call('profile',{key:kt,alias:'Otro1',country:'IT'},false,'den-t')).error,'Tu perfil online está bloqueado. Tus tiempos se guardan solo en este dispositivo.');
   await admin('show',{id:T});
   assert.equal(await aliasOf(),'Limpio1','show lo devuelve');
   await call('profile',{key:kt,alias:'Limpio2',country:'IT'},true,'den-t');
@@ -182,6 +181,15 @@ const blocks={
   await admin('delete',{id:T});
   assert.equal(await aliasOf(),undefined,'delete');
   assert.ok(!(await admin('list')).pilots.some(p=>p.id===T));
+ },
+ async cupo(){
+  // como mucho 5 denuncias cuentan por denunciante y día: un veterano no puede ocultar a medio mundo
+  const now=Date.now(),kr=key(),R=idOf(kr),targets=Array.from({length:6},()=>idOf(key()));
+  await seed({pilots:[{id:R,alias:'Vigilante',country:'ES',created:now-2*DAY},...targets.map((id,i)=>({id,alias:'Diana'+i,country:'IT',created:now-2*DAY}))],
+   scores:[{id:R,stage:'fin',car:'trueno',mode:'Sport',month:thisMonth(),ms:65000}]});
+  for(const t of targets)assert.deepEqual(await call('report',{key:kr,target:t}),{ok:true});
+  const counted=(await admin('list')).pilots.filter(p=>targets.includes(p.id)&&p.reports>0).map(p=>p.id);
+  assert.deepEqual(counted.sort(),targets.slice(0,5).sort(),'cuentan las 5 primeras');
  },
  async caducado(){
   // un reto diario de ayer o un tramo desconocido no tumban el panel entero

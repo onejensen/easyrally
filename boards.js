@@ -349,7 +349,7 @@ function createBoards({site,base,stages,cars,current,open,back,race,settings}){
   if(!run){note.textContent='Tiempo local · Puedes competir en próximas carreras desde Clasificaciones.';return}
   note.textContent='Validando tiempo…';
   try{
-   const ready=await run.ready;if(!ready)throw Error(syncError?syncError+' Cámbialo en Ajustes › Piloto.':'Sin conexión en la salida. Tiempo solo local.');
+   const ready=await run.ready;if(!ready)throw Error(createBoards.raceNote(syncError));
    const {world,national,vehicle}=await api('finish',{...run.opts,ticket:ready.ticket,ms,sp,trace});
    topsGet.clear();
    note.textContent=run.opts.mode+' · '+(world.ms<ms?'Tu récord · ':'')+'Mundial #'+world.pos+' · '+profile.country+' #'+national.pos+' · Coche #'+vehicle.pos+
@@ -375,3 +375,6 @@ createBoards.memo=(load,okMs,failMs,now=()=>Date.now())=>{
  return get
 };
 createBoards.topsKey=(ids,mode)=>mode+'|'+[...ids].sort().join(',');
+// Nota de la salida cuando el perfil no está listo. Solo se pide cambiar el apodo si el problema es el apodo:
+// a un perfil vetado el servidor ya le dice que sus tiempos quedan en el dispositivo.
+createBoards.raceNote=err=>!err?'Sin conexión en la salida. Tiempo solo local.':/bloqueado/.test(err)?err:err+' Cámbialo en Ajustes › Piloto.';
