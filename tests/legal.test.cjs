@@ -43,3 +43,12 @@ test('el contacto de la política de privacidad está rellenado',()=>{
  assert.ok(c.name&&c.name.trim().length>1,'falta el nombre');
  assert.match(c.email||'',/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i,'falta un correo válido');
 });
+test('el juego usa easyrally.sozolabs.es y el Worker mantiene también la dirección antigua',()=>{
+ const html=read('index.html'),own='https://easyrally.sozolabs.es/';
+ assert.ok(html.includes(`const SITE='${own}';`),'SITE');
+ assert.ok(html.includes(`<meta property="og:url" content="${own}">`),'og:url');
+ assert.ok(html.includes(`<meta property="og:image" content="${own}og.jpg">`),'og:image');
+ const w=JSON.parse(read('wrangler.jsonc'));
+ assert.deepEqual(w.routes,[{pattern:'easyrally.sozolabs.es',custom_domain:true}]);
+ assert.equal(w.workers_dev,true);
+});

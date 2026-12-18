@@ -10,8 +10,8 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="EasyRally · ¿Me ganas en este tramo?">
 <meta property="og:description" content="Rally de juguete en el navegador. Un tramo nuevo cada día, medallas y retos entre amigos.">
-<meta property="og:url" content="https://easyrally.juanjensenz750.workers.dev/">
-<meta property="og:image" content="https://easyrally.juanjensenz750.workers.dev/og.jpg">
+<meta property="og:url" content="https://easyrally.sozolabs.es/">
+<meta property="og:image" content="https://easyrally.sozolabs.es/og.jpg">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="manifest" href="manifest.webmanifest">
@@ -2476,7 +2476,7 @@ function finish(){const champLast=!!champ&&champ.times.length+1===champ.list.len
  on('bAgain',()=>start());on('bNext',()=>champStage(champ.times.length));on('bChampAgain',startChamp);on('bShare',()=>share(tot));on('bMenu',()=>{champ=null;showPick()});
  setTimeout(()=>{if(state!=='done')return;$('menu').classList.remove('fin');void $('menu').offsetWidth;$('menu').classList.add('fin');showCard('res');$('menu').classList.add('fin')},2600)}
 // compartir: enlace de reto con tramo, tiempo y coche; en el móvil abre el menú de compartir del sistema
-const SITE='https://easyrally.juanjensenz750.workers.dev/';
+const SITE='https://easyrally.sozolabs.es/';
 // privacidad y borrado en el navegador del sistema: Electron los abre fuera y Capacitor, al salir del juego
 for(const a of document.querySelectorAll('a[data-legal]')){a.href=SITE+a.dataset.legal;if(!nativePlugins){a.target='_blank';a.rel='noopener'}}
 function share(t){const m=medalOf(t),url=SITE+'?reto='+STG.id+'&t='+Math.round(t*100)+'&c='+carI+'&mode='+CFG.mode;
