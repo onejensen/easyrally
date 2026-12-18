@@ -38,3 +38,8 @@ test('el build sustituye el contacto en las páginas',()=>{
  }
  fs.rmSync(tmp,{recursive:true,force:true});
 });
+test('el contacto de la política de privacidad está rellenado',()=>{
+ const c=JSON.parse(read('legal/contact.json'));
+ assert.ok(c.name&&c.name.trim().length>1,'falta el nombre');
+ assert.match(c.email||'',/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i,'falta un correo válido');
+});
